@@ -1995,7 +1995,10 @@ actions: [
 
 IconButton(
 icon: const Icon(Icons.print),
-onPressed: generatePdf,
+  tooltip: "طباعة",
+      onPressed: () async {
+        await generatePdf();
+      },
 ),
 ],
 ),
