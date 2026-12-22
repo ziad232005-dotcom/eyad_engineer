@@ -16,7 +16,7 @@ class CashBoxPage extends StatefulWidget {
 
 class _CashBoxPageState extends State<CashBoxPage> {
   List<Map<String, Object?>> _entries = [];
-  Source? _filter;
+  String? _filter;
 
   @override
   void initState() {
@@ -30,7 +30,7 @@ class _CashBoxPageState extends State<CashBoxPage> {
   @override
   Widget build(BuildContext context) {
     final visible = _entries
-        .where((entry) => _filter == null || entry['source'] == _filter!.label)
+        .where((entry) => _filter == null || entry['source'] == _filter)
         .toList();
     bool isIncome(Map<String, Object?> entry) =>
         entry['source'] == Source.companies.label;
@@ -60,9 +60,13 @@ class _CashBoxPageState extends State<CashBoxPage> {
           Wrap(
             spacing: 10,
             children: [
-              for (final source in [null, ...Source.values])
+              for (final source in [
+                null,
+                for (final source in Source.values) source.label,
+                ApiService.expensesLabel,
+              ])
                 FilterChip(
-                  label: Text(source?.label ?? 'الكل'),
+                  label: Text(source ?? 'الكل'),
                   selected: _filter == source,
                   onSelected: (_) => setState(() => _filter = source),
                 ),

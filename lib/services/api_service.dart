@@ -19,6 +19,9 @@ class DataError implements Exception {
 class ApiService {
   static const _companies = 'شركات';
 
+  /// How general expenses appear in the cash box.
+  static const expensesLabel = 'مصروفات';
+
   // Categories
 
   static Future<List<String>> getCategories(String source) async {
@@ -105,7 +108,16 @@ class ApiService {
     Session.require(Permission.viewFinance);
 
     final db = await AppDatabase.instance;
-    return db.query('payments', orderBy: 'id');
+    final payments = await db.query('payments');
+    final expenses = await db.query('expenses');
+
+    return [
+      ...payments,
+      for (final expense in expenses)
+        {...expense, 'source': expensesLabel, 'name': '-'},
+    ]..sort(
+        (a, b) => (a['date'] as String).compareTo(b['date'] as String),
+      );
   }
 
   static Future<bool> deletePayment(int id) => _delete('payments', id);
@@ -145,6 +157,62 @@ class ApiService {
 
   static Future<bool> deleteCompany(int id) =>
       _deletePerson('companies', _companies, id);
+
+  // Projects
+
+  static Future<List<Map<String, Object?>>> getProjects() =>
+      _getAll('projects', Permission.recordWork);
+
+  static Future<bool> addProject(String name) async {
+    Session.require(Permission.manageLists);
+
+    final db = await AppDatabase.instance;
+    final existing = await db.query(
+      'projects',
+      where: 'name = ?',
+      whereArgs: [name],
+      limit: 1,
+    );
+    if (existing.isNotEmpty) throw const DataError('المشروع ده موجود بالفعل');
+
+    return _insert('projects', {'name': name});
+  }
+
+  static Future<bool> deleteProject(int id) async {
+    Session.require(Permission.deleteRecords);
+
+    final db = await AppDatabase.instance;
+    for (final table in ['works', 'payments', 'expenses']) {
+      final linked = await db.query(
+        table,
+        where: 'project_id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+      if (linked.isNotEmpty) {
+        throw const DataError('المشروع عليه حسابات، مينفعش يتحذف');
+      }
+    }
+
+    return _delete('projects', id);
+  }
+
+  // General expenses
+
+  static Future<List<Map<String, Object?>>> getExpenses() =>
+      _getAll('expenses', Permission.viewFinance);
+
+  static Future<bool> addExpense(Map<String, Object?> data) {
+    Session.require(Permission.recordPayments);
+    return _insert('expenses', data);
+  }
+
+  static Future<bool> updateExpense(int id, Map<String, Object?> data) {
+    Session.require(Permission.editRecords);
+    return _update('expenses', id, data);
+  }
+
+  static Future<bool> deleteExpense(int id) => _delete('expenses', id);
 
   // Helpers
 
@@ -252,13 +320,11 @@ class ApiService {
       final before = await txn.query(table, where: 'id = ?', whereArgs: [id]);
       if (before.isEmpty) return false;
 
-      // The original date stays with the record.
-      final changes = Map<String, Object?>.from(row)..remove('date');
-      await txn.update(table, changes, where: 'id = ?', whereArgs: [id]);
+      await txn.update(table, row, where: 'id = ?', whereArgs: [id]);
       await AuditLog.write(
         txn,
         'تعديل',
-        '$table #$id ${before.first} -> $changes',
+        '$table #$id ${before.first} -> $row',
       );
       return true;
     });

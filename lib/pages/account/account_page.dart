@@ -4,6 +4,7 @@ import '../../security/permissions.dart';
 import '../../services/api_service.dart';
 import '../../utils/format.dart';
 import '../../utils/parse_number.dart';
+import '../../utils/projects.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/records_table.dart';
 import '../people/source.dart';
@@ -25,6 +26,7 @@ class _AccountPageState extends State<AccountPage> {
 
   List<Map<String, Object?>> _works = [];
   List<Map<String, Object?>> _payments = [];
+  List<Map<String, Object?>> _projects = [];
   String _search = '';
 
   bool get _seesPayments => Session.can(Permission.recordPayments);
@@ -47,10 +49,13 @@ class _AccountPageState extends State<AccountPage> {
             ? (await ApiService.getPayments()).where(_isMine).toList()
             : <Map<String, Object?>>[];
 
+        final projects = await ApiService.getProjects();
+
         if (mounted) {
           setState(() {
-            _works = works;
-            _payments = payments;
+            _projects = projects;
+            _works = withProjectNames(works, projects);
+            _payments = withProjectNames(payments, projects);
           });
         }
       });
@@ -60,6 +65,11 @@ class _AccountPageState extends State<AccountPage> {
       context,
       title: existing == null ? 'إضافة شغل' : 'تعديل شغل',
       fields: [
+        FormFieldSpec.date('التاريخ',
+            initial: '${existing?['date'] ?? today()}'),
+        FormFieldSpec.choice('المشروع',
+            choices: projectChoices(_projects),
+            initial: '${existing?['project_id'] ?? ''}'),
         FormFieldSpec('البيان',
             initial: '${existing?['description'] ?? ''}'),
         FormFieldSpec('الكمية', initial: '${existing?['qty'] ?? ''}'),
@@ -70,16 +80,17 @@ class _AccountPageState extends State<AccountPage> {
     if (values == null || !mounted) return;
 
     await guard(context, () async {
-      final qty = parsePositiveNumber(values[1]);
-      final price = parsePositiveNumber(values[2]);
+      final qty = parsePositiveNumber(values[3]);
+      final price = parsePositiveNumber(values[4]);
       if (qty == null || price == null) throw _invalidNumber;
 
       final data = {
-        'date': today(),
-        'desc': values[0],
+        'date': values[0],
+        'project_id': int.tryParse(values[1]),
+        'desc': values[2],
         'qty': qty,
         'price': price,
-        'note': values[3],
+        'note': values[5],
         'name': widget.name,
         'source': widget.source.label,
       };
@@ -95,6 +106,11 @@ class _AccountPageState extends State<AccountPage> {
       context,
       title: existing == null ? 'تسجيل دفعة' : 'تعديل دفعة',
       fields: [
+        FormFieldSpec.date('التاريخ',
+            initial: '${existing?['date'] ?? today()}'),
+        FormFieldSpec.choice('المشروع',
+            choices: projectChoices(_projects),
+            initial: '${existing?['project_id'] ?? ''}'),
         FormFieldSpec('المبلغ', initial: '${existing?['amount'] ?? ''}'),
         FormFieldSpec('ملاحظات', initial: '${existing?['note'] ?? ''}'),
       ],
@@ -102,13 +118,14 @@ class _AccountPageState extends State<AccountPage> {
     if (values == null || !mounted) return;
 
     await guard(context, () async {
-      final amount = parsePositiveNumber(values[0]);
+      final amount = parsePositiveNumber(values[2]);
       if (amount == null) throw _invalidNumber;
 
       final data = {
-        'date': today(),
+        'date': values[0],
+        'project_id': int.tryParse(values[1]),
         'amount': amount,
-        'note': values[1],
+        'note': values[3],
         'name': widget.name,
         'source': widget.source.label,
       };
@@ -163,6 +180,7 @@ class _AccountPageState extends State<AccountPage> {
           child: RecordsTable(
             columns: const {
               'date': 'التاريخ',
+              'project': 'المشروع',
               'description': 'البيان',
               'qty': 'الكمية',
               'price': 'السعر',
@@ -192,6 +210,7 @@ class _AccountPageState extends State<AccountPage> {
           child: RecordsTable(
             columns: const {
               'date': 'التاريخ',
+              'project': 'المشروع',
               'amount': 'المبلغ',
               'note': 'ملاحظات',
             },

@@ -24,11 +24,29 @@ Future<bool> confirmDelete(BuildContext context) async {
 }
 
 class FormFieldSpec {
-  const FormFieldSpec(this.label, {this.initial = '', this.obscure = false});
+  const FormFieldSpec(this.label, {this.initial = '', this.obscure = false})
+      : isDate = false,
+        choices = null;
+
+  /// A date picker. The value is `yyyy-mm-dd`.
+  const FormFieldSpec.date(this.label, {required this.initial})
+      : isDate = true,
+        obscure = false,
+        choices = null;
+
+  /// A drop-down. The value is the chosen key of [choices].
+  const FormFieldSpec.choice(
+    this.label, {
+    required Map<String, String> this.choices,
+    this.initial = '',
+  })  : isDate = false,
+        obscure = false;
 
   final String label;
   final String initial;
   final bool obscure;
+  final bool isDate;
+  final Map<String, String>? choices;
 }
 
 /// A small form. Returns the entered values, or null if cancelled.
@@ -72,6 +90,47 @@ class _FormDialogState extends State<_FormDialog> {
         [for (final controller in _controllers) controller.text],
       );
 
+  Future<void> _pickDate(TextEditingController controller) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.tryParse(controller.text) ?? DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) {
+      controller.text = picked.toString().split(' ').first;
+    }
+  }
+
+  Widget _input(int index) {
+    final field = widget.fields[index];
+    final controller = _controllers[index];
+    final decoration = InputDecoration(labelText: field.label);
+
+    final choices = field.choices;
+    if (choices != null) {
+      return DropdownButtonFormField<String>(
+        initialValue: choices.containsKey(field.initial) ? field.initial : '',
+        decoration: decoration,
+        items: [
+          for (final choice in choices.entries)
+            DropdownMenuItem(value: choice.key, child: Text(choice.value)),
+        ],
+        onChanged: (value) => controller.text = value ?? '',
+      );
+    }
+
+    return TextField(
+      controller: controller,
+      obscureText: field.obscure,
+      autofocus: index == 0 && !field.isDate,
+      readOnly: field.isDate,
+      onTap: field.isDate ? () => _pickDate(controller) : null,
+      onSubmitted: (_) => _submit(),
+      decoration: decoration,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
@@ -83,13 +142,7 @@ class _FormDialogState extends State<_FormDialog> {
             for (var i = 0; i < widget.fields.length; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: TextField(
-                  controller: _controllers[i],
-                  obscureText: widget.fields[i].obscure,
-                  autofocus: i == 0,
-                  onSubmitted: (_) => _submit(),
-                  decoration: InputDecoration(labelText: widget.fields[i].label),
-                ),
+                child: _input(i),
               ),
           ],
         ),

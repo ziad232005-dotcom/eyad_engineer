@@ -7,6 +7,9 @@ import '../../widgets/dialogs.dart';
 import '../admin/admin_page.dart';
 import '../auth/login_page.dart';
 import '../cash/cash_box_page.dart';
+import '../dues_page.dart';
+import '../expenses_page.dart';
+import '../projects_page.dart';
 import '../financial_summary_page.dart';
 import '../people/categories_page.dart';
 import '../people/people_page.dart';
@@ -95,6 +98,12 @@ class HomePage extends StatelessWidget {
             _card(context, 'الشركات', Icons.business, Colors.orange,
                 const PeoplePage(source: Source.companies)),
           if (Session.can(Permission.viewFinance)) ...[
+            _card(context, 'المشاريع', Icons.apartment, Colors.teal,
+                const ProjectsPage()),
+            _card(context, 'المصروفات العامة', Icons.receipt_long,
+                Colors.redAccent, const ExpensesPage()),
+            _card(context, 'المتأخرات', Icons.schedule, Colors.amber,
+                const DuesPage()),
             _card(context, 'الخزنة', Icons.account_balance_wallet, Colors.grey,
                 const CashBoxPage()),
             _card(context, 'الملخص المالي', Icons.pie_chart, Colors.purple,

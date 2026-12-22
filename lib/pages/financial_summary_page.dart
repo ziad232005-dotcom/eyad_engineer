@@ -15,6 +15,7 @@ class FinancialSummaryPage extends StatefulWidget {
 class _FinancialSummaryPageState extends State<FinancialSummaryPage> {
   List<Map<String, Object?>> _works = [];
   List<Map<String, Object?>> _payments = [];
+  List<Map<String, Object?>> _expenses = [];
   DateTimeRange? _range;
 
   @override
@@ -23,10 +24,12 @@ class _FinancialSummaryPageState extends State<FinancialSummaryPage> {
     guard(context, () async {
       final works = await ApiService.getWorks();
       final payments = await ApiService.getPayments();
+      final expenses = await ApiService.getExpenses();
       if (mounted) {
         setState(() {
           _works = works;
           _payments = payments;
+          _expenses = expenses;
         });
       }
     });
@@ -42,19 +45,20 @@ class _FinancialSummaryPageState extends State<FinancialSummaryPage> {
     if (picked != null && mounted) setState(() => _range = picked);
   }
 
+  bool _inRange(Map<String, Object?> row) {
+    if (_range == null) return true;
+
+    final date = DateTime.parse(row['date'] as String);
+    return !date.isBefore(_range!.start) && !date.isAfter(_range!.end);
+  }
+
   double _total(
     List<Map<String, Object?>> rows,
     String column,
     Source source,
   ) {
     return sumOf(
-      rows.where((row) {
-        if (row['source'] != source.label) return false;
-        if (_range == null) return true;
-
-        final date = DateTime.parse(row['date'] as String);
-        return !date.isBefore(_range!.start) && !date.isAfter(_range!.end);
-      }),
+      rows.where((row) => row['source'] == source.label && _inRange(row)),
       column,
     );
   }
@@ -77,10 +81,12 @@ class _FinancialSummaryPageState extends State<FinancialSummaryPage> {
 
   @override
   Widget build(BuildContext context) {
+    final expenses = sumOf(_expenses.where(_inRange), 'amount');
     // Profit is the value of company work minus the cost of doing it.
     final profit = _total(_works, 'total', Source.companies) -
         _total(_works, 'total', Source.workers) -
-        _total(_works, 'total', Source.suppliers);
+        _total(_works, 'total', Source.suppliers) -
+        expenses;
     String day(DateTime date) => '${date.day}/${date.month}/${date.year}';
 
     return Scaffold(
@@ -102,6 +108,12 @@ class _FinancialSummaryPageState extends State<FinancialSummaryPage> {
             child: const Text('عرض كل البيانات'),
           ),
           for (final source in Source.values) _section(source),
+          Card(
+            child: ListTile(
+              title: const Text('المصروفات العامة'),
+              trailing: Text(formatNumber(expenses)),
+            ),
+          ),
           Card(
             child: ListTile(
               title: const Text('إجمالي الربح'),
