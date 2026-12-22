@@ -83,14 +83,14 @@ double get workersRemaining =>
   // ================== الموردين ==================
 
   double get suppliersTotal => works
-      .where((e) => e["source"] == "موردين")
+      .where((e) => e["source"] == "موردين" && inRange(e["date"]))
       .fold(
         0.0,
         (s, e) => s + double.parse(e["total"].toString()),
       );
 
   double get suppliersPaid => payments
-      .where((e) => e["source"] == "موردين")
+      .where((e) => e["source"] == "موردين" && inRange(e["date"]))
       .fold(
         0.0,
         (s, e) => s + double.parse(e["amount"].toString()),
@@ -102,14 +102,14 @@ double get workersRemaining =>
   // ================== الشركات ==================
 
   double get companiesTotal => works
-      .where((e) => e["source"] == "شركات")
+      .where((e) => e["source"] == "شركات" && inRange(e["date"]))
       .fold(
         0.0,
         (s, e) => s + double.parse(e["total"].toString()),
       );
 
   double get companiesPaid => payments
-      .where((e) => e["source"] == "شركات")
+      .where((e) => e["source"] == "شركات" && inRange(e["date"]))
       .fold(
         0.0,
         (s, e) => s + double.parse(e["amount"].toString()),
@@ -394,10 +394,6 @@ bool inRange(String date) {
   DateTime d = DateTime.parse(date);
 
   return !d.isBefore(fromDate!) &&
-      !d.isAfter(
-        toDate!.add(
-          const Duration(days: 1),
-        ),
-      );
+      !d.isAfter(toDate!);
 }
 }

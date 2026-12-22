@@ -35,10 +35,12 @@ Future<void> loadCash() async {
 
   String filter = "الكل";
 
-  double get totalSpent => filteredList.fold(
-  0.0,
-  (s, i) => s + double.parse(i["amount"].toString()),
-);
+  // Companies are clients, so their payments are money coming in.
+  static bool isIncome(Map<String, dynamic> item) => item["source"] == "شركات";
+
+  double _sum({required bool income}) => filteredList
+      .where((item) => isIncome(item) == income)
+      .fold(0.0, (sum, item) => sum + double.parse(item["amount"].toString()));
 
 List<Map<String, dynamic>> get filteredList {
     if (filter == "الكل") return cashList;
@@ -75,6 +77,14 @@ List<Map<String, dynamic>> get filteredList {
                 ),
                 const SizedBox(width: 10),
                 FilterChip(
+                  label: const Text("شركات"),
+                  selected: filter == "شركات",
+                  onSelected: (_) {
+                    setState(() => filter = "شركات");
+                  },
+                ),
+                const SizedBox(width: 10),
+                FilterChip(
                   label: const Text("موردين"),
                   selected: filter == "موردين",
                   onSelected: (_) {
@@ -87,12 +97,18 @@ List<Map<String, dynamic>> get filteredList {
 
           Padding(
             padding: const EdgeInsets.all(10),
-            child: Center(
-              child: _box(
-                "إجمالي المصروفات",
-                totalSpent,
-                Colors.red,
-              ),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 10,
+              children: [
+                _box("إجمالي المقبوضات", _sum(income: true), Colors.green),
+                _box("إجمالي المصروفات", _sum(income: false), Colors.red),
+                _box(
+                  "الرصيد",
+                  _sum(income: true) - _sum(income: false),
+                  Colors.amber,
+                ),
+              ],
             ),
           ),
 
@@ -157,8 +173,8 @@ List<Map<String, dynamic>> get filteredList {
         padding: const EdgeInsets.all(8),
         child: Text(
           e["amount"].toString(),
-          style: const TextStyle(
-            color: Colors.red,
+          style: TextStyle(
+            color: isIncome(e) ? Colors.green : Colors.red,
             fontWeight: FontWeight.bold,
           ),
         ),

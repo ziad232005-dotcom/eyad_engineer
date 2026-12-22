@@ -36,6 +36,38 @@ class ApiService {
     return db.query(table, orderBy: 'id');
   }
 
+  // Categories
+
+  static Future<List<String>> getCategories(String source) async {
+    final db = await _db;
+    final rows = await db.query(
+      'categories',
+      where: 'source = ?',
+      whereArgs: [source],
+      orderBy: 'id',
+    );
+
+    return [for (final row in rows) row['name'] as String];
+  }
+
+  static Future<void> addCategory(String source, String name) async {
+    final db = await _db;
+    await db.insert(
+      'categories',
+      {'source': source, 'name': name},
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+  }
+
+  static Future<void> deleteCategory(String source, String name) async {
+    final db = await _db;
+    await db.delete(
+      'categories',
+      where: 'source = ? AND name = ?',
+      whereArgs: [source, name],
+    );
+  }
+
   // Works
 
   static Future<bool> addWork(Map data) {
@@ -60,6 +92,8 @@ class ApiService {
     final db = await _db;
     return db.query('payments', where: 'amount != 0', orderBy: 'id');
   }
+
+  static Future<bool> deletePayment(int id) => _delete('payments', id);
 
   // Workers
 

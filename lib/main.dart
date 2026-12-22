@@ -8,6 +8,8 @@ import 'package:eyad_engineer/pages/work/crew_work_page.dart';
 import 'package:eyad_engineer/theme/app_colors.dart';
 import 'package:eyad_engineer/pages/financial_summary_page.dart';
 import 'package:eyad_engineer/services/api_service.dart';
+import 'package:eyad_engineer/utils/parse_number.dart';
+import 'package:eyad_engineer/widgets/dialogs.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -468,30 +470,33 @@ State<WorkersHome> createState() => _WorkersHomeState();
 class _WorkersHomeState extends State<WorkersHome> {
 final TextEditingController newWorker = TextEditingController();
 
-List<String> workerTypes = [
-"البنّاء",
-"اللودر",
-"العربيات",
-"المياه",
-"الجاز",
-"الطقم",
-];
+List<String> workerTypes = [];
 
-void addWorker() {
-if (newWorker.text.trim().isEmpty) return;
-
-setState(() {
-workerTypes.add(newWorker.text.trim());
-});
-
-newWorker.clear();
-
+@override
+void initState() {
+  super.initState();
+  loadTypes();
 }
 
-void deleteWorker(int index) {
-setState(() {
-workerTypes.removeAt(index);
-});
+Future<void> loadTypes() async {
+  final types = await ApiService.getCategories("عمال");
+  if (mounted) setState(() => workerTypes = types);
+}
+
+Future<void> addWorker() async {
+  final name = newWorker.text.trim();
+  if (name.isEmpty) return;
+
+  newWorker.clear();
+  await ApiService.addCategory("عمال", name);
+  await loadTypes();
+}
+
+Future<void> deleteWorker(int index) async {
+  if (!await confirmDelete(context)) return;
+
+  await ApiService.deleteCategory("عمال", workerTypes[index]);
+  await loadTypes();
 }
 
 Widget workerCard(String name, int index) {
@@ -533,7 +538,39 @@ Widget build(BuildContext context) {
 return Scaffold(
 backgroundColor: const Color(0xFF0B0F1A),
 
-appBar: AppBar(title: const Text("العمال")),
+appBar: AppBar(
+  title: const Text("العمال"),
+  actions: [
+    IconButton(
+      icon: const Icon(Icons.add),
+      onPressed: () {
+        showDialog(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text("إضافة قسم"),
+            content: TextField(
+              controller: newWorker,
+              decoration: const InputDecoration(hintText: "اسم القسم"),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text("إلغاء"),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  addWorker();
+                  Navigator.pop(dialogContext);
+                },
+                child: const Text("إضافة"),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  ],
+),
 
 body: ListView.builder(
 padding: const EdgeInsets.all(16),
@@ -607,6 +644,8 @@ newWorker.clear();
 }
 
 Future<void> deleteWorker(int id) async {
+if (!await confirmDelete(context)) return;
+
 bool success = await ApiService.deleteWorker(id);
 
 if (success) {
@@ -709,22 +748,33 @@ State<SuppliersHome> createState() => _SuppliersHomeState();
 class _SuppliersHomeState extends State<SuppliersHome> {
 final TextEditingController typeController = TextEditingController();
 
-List<String> supplierTypes = [
-"الطوب",
-"السن",
-"البودرة",
-"الأسمنت",
-];
+List<String> supplierTypes = [];
 
-void addType() {
-if (typeController.text.trim().isEmpty) return;
+@override
+void initState() {
+  super.initState();
+  loadTypes();
+}
 
-setState(() {
-supplierTypes.add(typeController.text.trim());
-});
+Future<void> loadTypes() async {
+  final types = await ApiService.getCategories("موردين");
+  if (mounted) setState(() => supplierTypes = types);
+}
 
-typeController.clear();
+Future<void> addType() async {
+  final name = typeController.text.trim();
+  if (name.isEmpty) return;
 
+  typeController.clear();
+  await ApiService.addCategory("موردين", name);
+  await loadTypes();
+}
+
+Future<void> deleteType(String name) async {
+  if (!await confirmDelete(context)) return;
+
+  await ApiService.deleteCategory("موردين", name);
+  await loadTypes();
 }
 
 @override
@@ -793,7 +843,10 @@ child: const Text("إضافة"),
           ),
         ),
 
-        trailing: const Icon(Icons.arrow_forward_ios),
+        trailing: IconButton(
+          icon: const Icon(Icons.delete, color: Colors.red),
+          onPressed: () => deleteType(supplierTypes[index]),
+        ),
         onTap: () {
           Navigator.push(
             context,
@@ -927,6 +980,8 @@ final s = suppliers[index];
           icon: const Icon(Icons.delete, color: Colors.red),
          onPressed: () async {
 
+if (!await confirmDelete(context)) return;
+
 bool success = await ApiService.deleteSupplier(
 int.parse(s["id"].toString()),
 );
@@ -1023,6 +1078,20 @@ e["source"] == widget.source,
 setState(() {});
 }
 
+Future<void> removeWork(int id) async {
+  if (!await confirmDelete(context)) return;
+
+  await ApiService.deleteWork(id);
+  await loadWorks();
+}
+
+Future<void> removePayment(int id) async {
+  if (!await confirmDelete(context)) return;
+
+  await ApiService.deletePayment(id);
+  await loadPayments();
+}
+
 @override
 void initState() {
 super.initState();
@@ -1052,8 +1121,12 @@ double get remaining => totalWork - totalPaid;
 void addWork() async {
 print("Button Pressed");
 
-double q = double.tryParse(qty.text) ?? 0;
-double p = double.tryParse(price.text) ?? 0;
+final q = parsePositiveNumber(qty.text);
+final p = parsePositiveNumber(price.text);
+if (q == null || p == null) {
+  showInvalidNumber(context);
+  return;
+}
 
 Map<String, dynamic> data = {
 "date": DateTime.now().toString().split(" ")[0],
@@ -1085,7 +1158,11 @@ note.clear();
 }
 }
 void addPay() async {
-double p = double.tryParse(paid.text) ?? 0;
+final p = parsePositiveNumber(paid.text);
+if (p == null) {
+  showInvalidNumber(context);
+  return;
+}
 
 Map<String, dynamic> data = {
 "date": DateTime.now().toString().split(" ")[0],
@@ -1202,9 +1279,7 @@ DataCell(Text(w["price"].toString())),
             IconButton(
               icon: const Icon(Icons.delete, color: Colors.red),
               onPressed: () {
-                setState(() {
-                  works.remove(w);
-                });
+                removeWork(w["id"] as int);
               },
             ),
           ],
@@ -1249,6 +1324,7 @@ DataCell(Text(w["price"].toString())),
               0: FixedColumnWidth(150),
               1: FixedColumnWidth(150),
               2: FixedColumnWidth(250),
+              3: FixedColumnWidth(80),
             },
             children: [
               const TableRow(
@@ -1288,6 +1364,10 @@ fontWeight: FontWeight.bold,
 ),
 ),
 ),
+Padding(
+padding: EdgeInsets.all(8),
+child: Text("حذف", style: TextStyle(color: Colors.black)),
+),
 ],
 ),
 
@@ -1310,6 +1390,10 @@ fontWeight: FontWeight.bold,
                     Padding(
                       padding: const EdgeInsets.all(8),
                       child: Text(p["note"].toString()),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete, color: Colors.red),
+                      onPressed: () => removePayment(p["id"] as int),
                     ),
                   ],
                 ),
@@ -1477,6 +1561,8 @@ Icons.delete,
 color: Colors.red,
 ),
 onPressed: () async {
+if (!await confirmDelete(context)) return;
+
 bool success =
 await ApiService.deleteCompany(
 int.parse(
@@ -1886,6 +1972,20 @@ e["source"] == widget.source,
 
 setState(() {});
 }
+Future<void> removeWork(int id) async {
+  if (!await confirmDelete(context)) return;
+
+  await ApiService.deleteWork(id);
+  await loadWorks();
+}
+
+Future<void> removePayment(int id) async {
+  if (!await confirmDelete(context)) return;
+
+  await ApiService.deletePayment(id);
+  await loadPayments();
+}
+
 @override
 void initState() {
 super.initState();
@@ -1916,8 +2016,12 @@ double get remaining => totalWork - totalPaid;
 // إضافة شغل
 void addWork() async {
     print("Button Pressed");
-double q = double.tryParse(qty.text) ?? 0;
-double p = double.tryParse(price.text) ?? 0;
+final q = parsePositiveNumber(qty.text);
+final p = parsePositiveNumber(price.text);
+if (q == null || p == null) {
+  showInvalidNumber(context);
+  return;
+}
 
 Map<String, dynamic> data = {
 "date": DateTime.now().toString().split(" ")[0],
@@ -1944,7 +2048,11 @@ if (success) {
 }
 // إضافة دفعة
 void addPayment() async {
-double p = double.tryParse(paid.text) ?? 0;
+final p = parsePositiveNumber(paid.text);
+if (p == null) {
+  showInvalidNumber(context);
+  return;
+}
 
 Map<String, dynamic> data = {
 "date": DateTime.now().toString().split(" ")[0],
@@ -2115,9 +2223,7 @@ border: TableBorder.all(color: Colors.grey),
           IconButton(
             icon: const Icon(Icons.delete, color: Colors.red),
             onPressed: () {
-              setState(() {
-                works.remove(w);
-                   });
+              removeWork(w["id"] as int);
             },
           ),
         ],
@@ -2227,9 +2333,7 @@ children: [
       IconButton(
         icon: const Icon(Icons.delete, color: Colors.red),
         onPressed: () {
-          setState(() {
-            payments.remove(p);
-          });
+          removePayment(p["id"] as int);
         },
       ),
     ],
