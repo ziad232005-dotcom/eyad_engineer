@@ -1,124 +1,280 @@
-import 'dart:io';
-
-import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'local_database.dart';
+import '../security/permissions.dart';
+import 'audit_log.dart';
+import 'database.dart';
 
-/// Data access for the screens, backed by a local SQLite database.
+/// A rejected change, with a message that can be shown to the user.
+class DataError implements Exception {
+  const DataError(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Data access for the screens. Every call checks the user's permissions here,
+/// so hiding a button is never the only protection.
 class ApiService {
-  static const _fileName = 'eyad_engineer.db';
-
-  static Future<Database>? _database;
-
-  static Future<Database> get _db => _database ??= _open();
-
-  static Future<Database> _open() async {
-    final directory = await getApplicationSupportDirectory();
-
-    return LocalDatabase.open(
-      '${directory.path}${Platform.pathSeparator}$_fileName',
-    );
-  }
-
-  static Future<bool> _insert(String table, Map<String, Object?> row) async {
-    final db = await _db;
-    return await db.insert(table, row) > 0;
-  }
-
-  static Future<bool> _delete(String table, int id) async {
-    final db = await _db;
-    return await db.delete(table, where: 'id = ?', whereArgs: [id]) > 0;
-  }
-
-  static Future<List<Map<String, Object?>>> _getAll(String table) async {
-    final db = await _db;
-    return db.query(table, orderBy: 'id');
-  }
+  static const _companies = 'شركات';
 
   // Categories
 
   static Future<List<String>> getCategories(String source) async {
-    final db = await _db;
+    Session.require(Permission.recordWork);
+
+    final db = await AppDatabase.instance;
     final rows = await db.query(
       'categories',
       where: 'source = ?',
       whereArgs: [source],
       orderBy: 'id',
     );
-
     return [for (final row in rows) row['name'] as String];
   }
 
   static Future<void> addCategory(String source, String name) async {
-    final db = await _db;
+    Session.require(Permission.manageLists);
+
+    final db = await AppDatabase.instance;
     await db.insert(
       'categories',
       {'source': source, 'name': name},
       conflictAlgorithm: ConflictAlgorithm.ignore,
     );
+    await AuditLog.write(db, 'إضافة قسم', '$source: $name');
   }
 
   static Future<void> deleteCategory(String source, String name) async {
-    final db = await _db;
+    Session.require(Permission.deleteRecords);
+
+    final db = await AppDatabase.instance;
+    final table = source == 'عمال' ? 'workers' : 'suppliers';
+    final people = await db.query(
+      table,
+      where: 'category = ?',
+      whereArgs: [name],
+      limit: 1,
+    );
+    if (people.isNotEmpty) {
+      throw const DataError('القسم فيه أسماء، احذفهم الأول');
+    }
+
     await db.delete(
       'categories',
       where: 'source = ? AND name = ?',
       whereArgs: [source, name],
     );
+    await AuditLog.write(db, 'حذف قسم', '$source: $name');
   }
 
   // Works
 
   static Future<bool> addWork(Map data) {
-    // The screens send "desc" but read "description".
-    final row = Map<String, Object?>.from(data);
-    row['description'] = row.remove('desc') ?? '';
-    return _insert('works', row);
+    _requireSource(data['source'] as String, Permission.recordWork);
+    return _insert('works', _workRow(data));
   }
 
-  static Future<List> getWorks() => _getAll('works');
+  static Future<bool> updateWork(int id, Map data) {
+    _requireSource(data['source'] as String, Permission.editRecords);
+    return _update('works', id, _workRow(data));
+  }
+
+  static Future<List<Map<String, Object?>>> getWorks() =>
+      _getRecords('works', Permission.recordWork);
 
   static Future<bool> deleteWork(int id) => _delete('works', id);
 
   // Payments
 
-  static Future<bool> addPayment(Map data) =>
-      _insert('payments', Map<String, Object?>.from(data));
+  static Future<bool> addPayment(Map data) {
+    Session.require(Permission.recordPayments);
+    return _insert('payments', Map<String, Object?>.from(data));
+  }
 
-  static Future<List> getPayments() => _getAll('payments');
+  static Future<bool> updatePayment(int id, Map data) {
+    Session.require(Permission.editRecords);
+    return _update('payments', id, Map<String, Object?>.from(data));
+  }
+
+  static Future<List<Map<String, Object?>>> getPayments() =>
+      _getRecords('payments', Permission.recordPayments);
 
   static Future<List<Map<String, dynamic>>> getCash() async {
-    final db = await _db;
-    return db.query('payments', where: 'amount != 0', orderBy: 'id');
+    Session.require(Permission.viewFinance);
+
+    final db = await AppDatabase.instance;
+    return db.query('payments', orderBy: 'id');
   }
 
   static Future<bool> deletePayment(int id) => _delete('payments', id);
 
-  // Workers
+  // Workers, suppliers and companies
 
-  static Future<bool> addWorker(Map data) =>
-      _insert('workers', Map<String, Object?>.from(data));
+  static Future<bool> addWorker(Map data) {
+    Session.require(Permission.manageLists);
+    return _insertPerson('workers', 'عمال', data);
+  }
 
-  static Future<List> getWorkers() => _getAll('workers');
+  static Future<List<Map<String, Object?>>> getWorkers() =>
+      _getAll('workers', Permission.recordWork);
 
-  static Future<bool> deleteWorker(int id) => _delete('workers', id);
+  static Future<bool> deleteWorker(int id) =>
+      _deletePerson('workers', 'عمال', id);
 
-  // Suppliers
+  static Future<bool> addSupplier(Map data) {
+    Session.require(Permission.manageLists);
+    return _insertPerson('suppliers', 'موردين', data);
+  }
 
-  static Future<bool> addSupplier(Map data) =>
-      _insert('suppliers', Map<String, Object?>.from(data));
+  static Future<List<Map<String, Object?>>> getSuppliers() =>
+      _getAll('suppliers', Permission.recordWork);
 
-  static Future<List> getSuppliers() => _getAll('suppliers');
+  static Future<bool> deleteSupplier(int id) =>
+      _deletePerson('suppliers', 'موردين', id);
 
-  static Future<bool> deleteSupplier(int id) => _delete('suppliers', id);
+  static Future<bool> addCompany(Map data) {
+    Session.require(Permission.manageLists);
+    Session.require(Permission.viewCompanies);
+    return _insertPerson('companies', _companies, data);
+  }
 
-  // Companies
+  static Future<List<Map<String, Object?>>> getCompanies() =>
+      _getAll('companies', Permission.viewCompanies);
 
-  static Future<bool> addCompany(Map data) =>
-      _insert('companies', Map<String, Object?>.from(data));
+  static Future<bool> deleteCompany(int id) =>
+      _deletePerson('companies', _companies, id);
 
-  static Future<List> getCompanies() => _getAll('companies');
+  // Helpers
 
-  static Future<bool> deleteCompany(int id) => _delete('companies', id);
+  // Records are linked to a person by name, so names are unique per source and
+  // a person with records cannot be removed.
+  static Future<bool> _insertPerson(
+    String table,
+    String source,
+    Map data,
+  ) async {
+    final db = await AppDatabase.instance;
+    final existing = await db.query(
+      table,
+      where: 'name = ?',
+      whereArgs: [data['name']],
+      limit: 1,
+    );
+    if (existing.isNotEmpty) throw const DataError('الاسم ده موجود بالفعل');
+
+    final row = Map<String, Object?>.from(data);
+    if (table == 'workers') row['source'] = source;
+    return _insert(table, row);
+  }
+
+  static Future<bool> _deletePerson(String table, String source, int id) async {
+    Session.require(Permission.deleteRecords);
+
+    final db = await AppDatabase.instance;
+    final rows = await db.query(table, where: 'id = ?', whereArgs: [id]);
+    if (rows.isEmpty) return false;
+
+    for (final records in ['works', 'payments']) {
+      final linked = await db.query(
+        records,
+        where: 'name = ? AND source = ?',
+        whereArgs: [rows.first['name'], source],
+        limit: 1,
+      );
+      if (linked.isNotEmpty) {
+        throw const DataError('فيه حسابات على الاسم ده، احذفها الأول');
+      }
+    }
+
+    return _delete(table, id);
+  }
+
+  static void _requireSource(String source, Permission permission) {
+    Session.require(permission);
+    if (source == _companies) Session.require(Permission.viewCompanies);
+  }
+
+  static Map<String, Object?> _workRow(Map data) {
+    // The screens send "desc" but read "description".
+    final row = Map<String, Object?>.from(data);
+    row['description'] = row.remove('desc') ?? '';
+    row['total'] = (row['qty'] as num) * (row['price'] as num);
+    return row;
+  }
+
+  static Future<List<Map<String, Object?>>> _getAll(
+    String table,
+    Permission permission,
+  ) async {
+    Session.require(permission);
+
+    final db = await AppDatabase.instance;
+    return db.query(table, orderBy: 'id');
+  }
+
+  /// Works and payments of companies are hidden from restricted roles.
+  static Future<List<Map<String, Object?>>> _getRecords(
+    String table,
+    Permission permission,
+  ) async {
+    Session.require(permission);
+    final allCompanies = Session.can(Permission.viewCompanies);
+
+    final db = await AppDatabase.instance;
+    return db.query(
+      table,
+      where: allCompanies ? null : 'source != ?',
+      whereArgs: allCompanies ? null : [_companies],
+      orderBy: 'id',
+    );
+  }
+
+  static Future<bool> _insert(String table, Map<String, Object?> row) async {
+    final db = await AppDatabase.instance;
+
+    return db.transaction((txn) async {
+      final id = await txn.insert(table, row);
+      await AuditLog.write(txn, 'إضافة', '$table #$id $row');
+      return true;
+    });
+  }
+
+  static Future<bool> _update(
+    String table,
+    int id,
+    Map<String, Object?> row,
+  ) async {
+    final db = await AppDatabase.instance;
+
+    return db.transaction((txn) async {
+      final before = await txn.query(table, where: 'id = ?', whereArgs: [id]);
+      if (before.isEmpty) return false;
+
+      // The original date stays with the record.
+      final changes = Map<String, Object?>.from(row)..remove('date');
+      await txn.update(table, changes, where: 'id = ?', whereArgs: [id]);
+      await AuditLog.write(
+        txn,
+        'تعديل',
+        '$table #$id ${before.first} -> $changes',
+      );
+      return true;
+    });
+  }
+
+  static Future<bool> _delete(String table, int id) async {
+    Session.require(Permission.deleteRecords);
+    final db = await AppDatabase.instance;
+
+    return db.transaction((txn) async {
+      final before = await txn.query(table, where: 'id = ?', whereArgs: [id]);
+      if (before.isEmpty) return false;
+
+      await txn.delete(table, where: 'id = ?', whereArgs: [id]);
+      await AuditLog.write(txn, 'حذف', '$table #$id ${before.first}');
+      return true;
+    });
+  }
 }

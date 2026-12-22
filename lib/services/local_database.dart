@@ -1,19 +1,11 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Opens the local SQLite database and creates its tables on first run.
+/// Opens the encrypted local database and creates its tables on first run.
 class LocalDatabase {
-  static const _version = 2;
+  static const _version = 1;
 
+  static const _now = "TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))";
   static const _today = "TEXT NOT NULL DEFAULT (date('now', 'localtime'))";
-
-  static const _categoriesTable = '''
-    CREATE TABLE categories (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      source TEXT NOT NULL,
-      name TEXT NOT NULL,
-      UNIQUE (source, name)
-    )
-  ''';
 
   static const _defaultCategories = {
     'عمال': ['البنّاء', 'اللودر', 'العربيات', 'المياه', 'الجاز', 'الطقم'],
@@ -22,13 +14,40 @@ class LocalDatabase {
 
   static const _schema = [
     '''
+    CREATE TABLE users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL,
+      failed_attempts INTEGER NOT NULL DEFAULT 0,
+      locked_until TEXT
+    )
+    ''',
+    '''
+    CREATE TABLE audit_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      at $_now,
+      username TEXT NOT NULL,
+      action TEXT NOT NULL,
+      details TEXT NOT NULL DEFAULT ''
+    )
+    ''',
+    '''
+    CREATE TABLE categories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      source TEXT NOT NULL,
+      name TEXT NOT NULL,
+      UNIQUE (source, name)
+    )
+    ''',
+    '''
     CREATE TABLE works (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       date $_today,
       description TEXT NOT NULL DEFAULT '',
-      qty REAL NOT NULL DEFAULT 0,
-      price REAL NOT NULL DEFAULT 0,
-      total REAL NOT NULL DEFAULT 0,
+      qty REAL NOT NULL CHECK (qty > 0),
+      price REAL NOT NULL CHECK (price > 0),
+      total REAL NOT NULL,
       note TEXT NOT NULL DEFAULT '',
       name TEXT NOT NULL,
       source TEXT NOT NULL
@@ -38,7 +57,7 @@ class LocalDatabase {
     CREATE TABLE payments (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       date $_today,
-      amount REAL NOT NULL DEFAULT 0,
+      amount REAL NOT NULL CHECK (amount > 0),
       note TEXT NOT NULL DEFAULT '',
       name TEXT NOT NULL,
       source TEXT NOT NULL
@@ -70,33 +89,41 @@ class LocalDatabase {
     ''',
   ];
 
-  static Future<void> _createCategories(Database db) async {
-    await db.execute(_categoriesTable);
-
-    for (final entry in _defaultCategories.entries) {
-      for (final name in entry.value) {
-        await db.insert('categories', {'source': entry.key, 'name': name});
-      }
-    }
-  }
-
-  static Future<Database> open(String path) {
+  /// [hexKey] is the 256-bit encryption key as 64 hex characters.
+  static Future<Database> open(String path, {required String hexKey}) {
     sqfliteFfiInit();
 
     return databaseFactoryFfi.openDatabase(
       path,
       options: OpenDatabaseOptions(
         version: _version,
+        onConfigure: (db) => _unlock(db, hexKey),
         onCreate: (db, version) async {
           for (final statement in _schema) {
             await db.execute(statement);
           }
-          await _createCategories(db);
-        },
-        onUpgrade: (db, oldVersion, newVersion) async {
-          if (oldVersion < 2) await _createCategories(db);
+          await _insertDefaultCategories(db);
         },
       ),
     );
+  }
+
+  static Future<void> _unlock(Database db, String hexKey) async {
+    // A plain SQLite build ignores PRAGMA key, which would silently leave the
+    // file unencrypted, so refuse to continue without the cipher.
+    final cipher = await db.rawQuery('PRAGMA cipher');
+    if (cipher.isEmpty) {
+      throw StateError('Database encryption is not available in this build');
+    }
+
+    await db.execute('PRAGMA key = "x\'$hexKey\'"');
+  }
+
+  static Future<void> _insertDefaultCategories(Database db) async {
+    for (final entry in _defaultCategories.entries) {
+      for (final name in entry.value) {
+        await db.insert('categories', {'source': entry.key, 'name': name});
+      }
+    }
   }
 }

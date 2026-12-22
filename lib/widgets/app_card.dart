@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:eyad_engineer/theme/app_colors.dart';
 
 class AppCard extends StatelessWidget {
   final String title;
@@ -18,7 +17,7 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white.withOpacity(0.05), // أو ممكن تخليها ثابتة لاحقًا
+      color: Colors.white.withValues(alpha: 0.05), // أو ممكن تخليها ثابتة لاحقًا
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(15),
       ),

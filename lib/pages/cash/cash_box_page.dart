@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:eyad_engineer/model/cash_model.dart';
-import 'package:eyad_engineer/model/global_data.dart';
-import 'package:eyad_engineer/services/api_service.dart';
+
+import '../../services/api_service.dart';
+import '../../utils/format.dart';
+import '../../widgets/dialogs.dart';
+import '../../widgets/records_table.dart';
+import '../people/source.dart';
+
+/// Money received from companies and paid to workers and suppliers.
 class CashBoxPage extends StatefulWidget {
   const CashBoxPage({super.key});
 
@@ -10,214 +15,80 @@ class CashBoxPage extends StatefulWidget {
 }
 
 class _CashBoxPageState extends State<CashBoxPage> {
-List<Map<String, dynamic>> cashList = [];
+  List<Map<String, Object?>> _entries = [];
+  Source? _filter;
 
-@override
-void initState() {
-  super.initState();
-  loadCash();
-}
-
-Future<void> loadCash() async {
-  final data = await ApiService.getCash();
-
-  cashList = List<Map<String, dynamic>>.from(
-    data.where(
-      (e) =>
-          e["amount"].toString() != "0" &&
-          e["date"].toString() != "0000-00-00" &&
-          e["name"].toString().isNotEmpty,
-    ),
-  );
-
-  setState(() {});
-}
-
-  String filter = "الكل";
-
-  // Companies are clients, so their payments are money coming in.
-  static bool isIncome(Map<String, dynamic> item) => item["source"] == "شركات";
-
-  double _sum({required bool income}) => filteredList
-      .where((item) => isIncome(item) == income)
-      .fold(0.0, (sum, item) => sum + double.parse(item["amount"].toString()));
-
-List<Map<String, dynamic>> get filteredList {
-    if (filter == "الكل") return cashList;
-  return cashList.where((e) => e["source"] == filter).toList();
+  @override
+  void initState() {
+    super.initState();
+    guard(context, () async {
+      final entries = await ApiService.getCash();
+      if (mounted) setState(() => _entries = entries);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final visible = _entries
+        .where((entry) => _filter == null || entry['source'] == _filter!.label)
+        .toList();
+    bool isIncome(Map<String, Object?> entry) =>
+        entry['source'] == Source.companies.label;
+
+    final income = sumOf(visible.where(isIncome), 'amount');
+    final expenses = sumOf(visible.where((e) => !isIncome(e)), 'amount');
+
+    Widget box(String title, double value, Color color) => Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              children: [
+                Text(title),
+                Text(
+                  formatNumber(value),
+                  style: TextStyle(color: color, fontSize: 18),
+                ),
+              ],
+            ),
+          ),
+        );
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("الخزنة"),
-        backgroundColor: Colors.green,
-      ),
+      appBar: AppBar(title: const Text('الخزنة')),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
+          Wrap(
+            spacing: 10,
+            children: [
+              for (final source in [null, ...Source.values])
                 FilterChip(
-                  label: const Text("الكل"),
-                  selected: filter == "الكل",
-                  onSelected: (_) {
-                    setState(() => filter = "الكل");
-                  },
+                  label: Text(source?.label ?? 'الكل'),
+                  selected: _filter == source,
+                  onSelected: (_) => setState(() => _filter = source),
                 ),
-                const SizedBox(width: 10),
-                FilterChip(
-                  label: const Text("عمال"),
-                  selected: filter == "عمال",
-                  onSelected: (_) {
-                    setState(() => filter = "عمال");
-                  },
-                ),
-                const SizedBox(width: 10),
-                FilterChip(
-                  label: const Text("شركات"),
-                  selected: filter == "شركات",
-                  onSelected: (_) {
-                    setState(() => filter = "شركات");
-                  },
-                ),
-                const SizedBox(width: 10),
-                FilterChip(
-                  label: const Text("موردين"),
-                  selected: filter == "موردين",
-                  onSelected: (_) {
-                    setState(() => filter = "موردين");
-                  },
-                ),
-              ],
-            ),
+            ],
           ),
-
-          Padding(
-            padding: const EdgeInsets.all(10),
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 10,
-              children: [
-                _box("إجمالي المقبوضات", _sum(income: true), Colors.green),
-                _box("إجمالي المصروفات", _sum(income: false), Colors.red),
-                _box(
-                  "الرصيد",
-                  _sum(income: true) - _sum(income: false),
-                  Colors.amber,
-                ),
-              ],
-            ),
+          Wrap(
+            spacing: 10,
+            children: [
+              box('المقبوضات', income, Colors.green),
+              box('المصروفات', expenses, Colors.red),
+              box('الرصيد', income - expenses, Colors.amber),
+            ],
           ),
-
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: SingleChildScrollView(
-                child: Table(
-                  border: TableBorder.all(color: Colors.grey),
-                  columnWidths: const {
-                    0: FixedColumnWidth(120),
-                    1: FixedColumnWidth(120),
-                    2: FixedColumnWidth(120),
-                    3: FixedColumnWidth(120),
-                    4: FixedColumnWidth(200),
-                  },
-                  children: [
-                    const TableRow(
-                      decoration: BoxDecoration(
-                        color: Colors.green,
-                      ),
-                      children: [
-                        Padding(
-                          padding: EdgeInsets.all(8),
-                          child: Text("التاريخ"),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.all(8),
-                          child: Text("المصدر"),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.all(8),
-                          child: Text("الاسم"),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.all(8),
-                          child: Text("المبلغ"),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.all(8),
-                          child: Text("ملاحظات"),
-                        ),
-                      ],
-                    ),
-
-...filteredList.map(
-  (e) => TableRow(
-    children: [
-      Padding(
-        padding: const EdgeInsets.all(8),
-        child: Text(e["date"].toString()),
-      ),
-      Padding(
-        padding: const EdgeInsets.all(8),
-        child: Text(e["source"].toString()),
-      ),
-      Padding(
-        padding: const EdgeInsets.all(8),
-        child: Text(e["name"].toString()),
-      ),
-      Padding(
-        padding: const EdgeInsets.all(8),
-        child: Text(
-          e["amount"].toString(),
-          style: TextStyle(
-            color: isIncome(e) ? Colors.green : Colors.red,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.all(8),
-        child: Text(e["note"].toString()),
-      ),
-    ],
-  ),
-),
-                  ],
-                ),
-              ),
+            child: RecordsTable(
+              columns: const {
+                'date': 'التاريخ',
+                'source': 'المصدر',
+                'name': 'الاسم',
+                'amount': 'المبلغ',
+                'note': 'ملاحظات',
+              },
+              rows: visible,
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _box(
-    String title,
-    double value,
-    Color color,
-  ) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          children: [
-            Text(title),
-            const SizedBox(height: 5),
-            Text(
-              value.toStringAsFixed(2),
-              style: TextStyle(
-                color: color,
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
