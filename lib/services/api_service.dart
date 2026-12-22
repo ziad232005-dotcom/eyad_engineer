@@ -1,159 +1,90 @@
-import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'dart:io';
 
+import 'package:path_provider/path_provider.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'local_database.dart';
+
+/// Data access for the screens, backed by a local SQLite database.
 class ApiService {
-  static const baseUrl = "http://localhost/eyad_api/";
+  static const _fileName = 'eyad_engineer.db';
 
-static Future<bool> addWork(Map data) async {
-  final res = await http.post(
-    Uri.parse("${baseUrl}add_work.php"),
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: jsonEncode(data),
-  );
+  static Future<Database>? _database;
 
-  print(res.body);
+  static Future<Database> get _db => _database ??= _open();
 
-  final result = jsonDecode(res.body);
+  static Future<Database> _open() async {
+    final directory = await getApplicationSupportDirectory();
 
-  return result["status"] == "success";
-}
-
-
-  static Future<bool> addPayment(Map data) async {
-    final res = await http.post(
-      Uri.parse("${baseUrl}add_payment.php"),
-      headers: {"Content-Type": "application/json"},
-      body: jsonEncode(data),
+    return LocalDatabase.open(
+      '${directory.path}${Platform.pathSeparator}$_fileName',
     );
-
-    return res.statusCode == 200;
   }
-static Future<bool> deleteWork(int id) async {
-  final response = await http.post(
-    Uri.parse("$baseUrl/delete_work.php"),
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: jsonEncode({
-      "id": id,
-    }),
-  );
 
-  final data = jsonDecode(response.body);
+  static Future<bool> _insert(String table, Map<String, Object?> row) async {
+    final db = await _db;
+    return await db.insert(table, row) > 0;
+  }
 
-  return data["status"] == "success";
-}
-  static Future<List> getWorks() async {
-  final response = await http.get(
-    Uri.parse("${baseUrl}get_works.php"),
-  );
+  static Future<bool> _delete(String table, int id) async {
+    final db = await _db;
+    return await db.delete(table, where: 'id = ?', whereArgs: [id]) > 0;
+  }
 
-  print(response.body);
+  static Future<List<Map<String, Object?>>> _getAll(String table) async {
+    final db = await _db;
+    return db.query(table, orderBy: 'id');
+  }
 
-  return jsonDecode(response.body);
-}
+  // Works
 
-static Future<List> getPayments() async {
-  final response = await http.get(
-    Uri.parse("${baseUrl}get_payments.php"),
-  );
+  static Future<bool> addWork(Map data) {
+    // The screens send "desc" but read "description".
+    final row = Map<String, Object?>.from(data);
+    row['description'] = row.remove('desc') ?? '';
+    return _insert('works', row);
+  }
 
-  print(response.body);
+  static Future<List> getWorks() => _getAll('works');
 
-  return jsonDecode(response.body);
+  static Future<bool> deleteWork(int id) => _delete('works', id);
 
-}
-static Future<bool> addWorker(Map data) async {
-  final res = await http.post(
-    Uri.parse("${baseUrl}add_worker.php"),
-    headers: {"Content-Type": "application/json"},
-    body: jsonEncode(data),
-  );
+  // Payments
 
-  return res.statusCode == 200;
-}
+  static Future<bool> addPayment(Map data) =>
+      _insert('payments', Map<String, Object?>.from(data));
 
-static Future<List> getWorkers() async {
-  final res = await http.get(
-    Uri.parse("${baseUrl}get_workers.php"),
-  );
+  static Future<List> getPayments() => _getAll('payments');
 
-  return jsonDecode(res.body);
-}
+  static Future<List<Map<String, dynamic>>> getCash() async {
+    final db = await _db;
+    return db.query('payments', where: 'amount != 0', orderBy: 'id');
+  }
 
-static Future<bool> deleteWorker(int id) async {
-  final res = await http.post(
-    Uri.parse("${baseUrl}delete_worker.php"),
-    headers: {"Content-Type": "application/json"},
-    body: jsonEncode({"id": id}),
-  );
+  // Workers
 
-  return res.statusCode == 200;
-}
-static Future<bool> addSupplier(Map data) async {
-  final res = await http.post(
-    Uri.parse("${baseUrl}add_supplier.php"),
-    headers: {"Content-Type": "application/json"},
-    body: jsonEncode(data),
-  );
+  static Future<bool> addWorker(Map data) =>
+      _insert('workers', Map<String, Object?>.from(data));
 
-  return res.statusCode == 200;
-}
+  static Future<List> getWorkers() => _getAll('workers');
 
-static Future<List> getSuppliers() async {
-  final res = await http.get(
-    Uri.parse("${baseUrl}get_suppliers.php"),
-  );
+  static Future<bool> deleteWorker(int id) => _delete('workers', id);
 
-  return jsonDecode(res.body);
-}
+  // Suppliers
 
-static Future<bool> deleteSupplier(int id) async {
-  final res = await http.post(
-    Uri.parse("${baseUrl}delete_supplier.php"),
-    headers: {"Content-Type": "application/json"},
-    body: jsonEncode({"id": id}),
-  );
+  static Future<bool> addSupplier(Map data) =>
+      _insert('suppliers', Map<String, Object?>.from(data));
 
-  return res.statusCode == 200;
-}
-static Future<bool> addCompany(Map data) async {
-  final res = await http.post(
-    Uri.parse("${baseUrl}add_company.php"),
-    headers: {"Content-Type": "application/json"},
-    body: jsonEncode(data),
-  );
+  static Future<List> getSuppliers() => _getAll('suppliers');
 
-  return res.statusCode == 200;
-}
+  static Future<bool> deleteSupplier(int id) => _delete('suppliers', id);
 
-static Future<List> getCompanies() async {
-  final res = await http.get(
-    Uri.parse("${baseUrl}get_companies.php"),
-  );
+  // Companies
 
-  return jsonDecode(res.body);
-}
+  static Future<bool> addCompany(Map data) =>
+      _insert('companies', Map<String, Object?>.from(data));
 
-static Future<bool> deleteCompany(int id) async {
-  final res = await http.post(
-    Uri.parse("${baseUrl}delete_company.php"),
-    headers: {"Content-Type": "application/json"},
-    body: jsonEncode({"id": id}),
-  );
+  static Future<List> getCompanies() => _getAll('companies');
 
-  return res.statusCode == 200;
-
-}
-static Future<List<Map<String, dynamic>>> getCash() async {
-  final res = await http.get(
-    Uri.parse("${baseUrl}get_payments.php"),
-  );
-
-  return List<Map<String, dynamic>>.from(
-    jsonDecode(res.body),
-  );
-}
+  static Future<bool> deleteCompany(int id) => _delete('companies', id);
 }

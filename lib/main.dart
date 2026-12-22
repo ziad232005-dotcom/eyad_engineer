@@ -1075,9 +1075,7 @@ bool success = await ApiService.addWork(data);
 print("Result = $success");
 
 if (success) {
-setState(() {
-works.add(data);
-});
+await loadWorks();
 
 desc.clear();
 qty.clear();
@@ -1100,9 +1098,7 @@ Map<String, dynamic> data = {
 bool success = await ApiService.addPayment(data);
 
 if (success) {
-setState(() {
-payments.add(data);
-});
+await loadPayments();
 }
 
 paid.clear();
