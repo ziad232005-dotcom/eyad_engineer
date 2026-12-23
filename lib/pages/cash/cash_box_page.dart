@@ -33,9 +33,11 @@ class _CashBoxPageState extends State<CashBoxPage> {
   @override
   Widget build(BuildContext context) {
     final visible = _entries
-        .where((entry) =>
-            (_filter == null || entry['source'] == _filter) &&
-            isInRange(entry['date'], _range?.start, _range?.end))
+        .where(
+          (entry) =>
+              (_filter == null || entry['source'] == _filter) &&
+              isInRange(entry['date'], _range?.start, _range?.end),
+        )
         .toList();
     bool isIncome(Map<String, Object?> entry) =>
         entry['source'] == Source.companies.label;
@@ -44,19 +46,19 @@ class _CashBoxPageState extends State<CashBoxPage> {
     final expenses = sumOf(visible.where((e) => !isIncome(e)), 'amount');
 
     Widget box(String title, double value, Color color) => Card(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              children: [
-                Text(title),
-                Text(
-                  formatNumber(value),
-                  style: TextStyle(color: color, fontSize: 18),
-                ),
-              ],
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          children: [
+            Text(title),
+            Text(
+              formatNumber(value),
+              style: TextStyle(color: color, fontSize: 18),
             ),
-          ),
-        );
+          ],
+        ),
+      ),
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('الخزنة')),

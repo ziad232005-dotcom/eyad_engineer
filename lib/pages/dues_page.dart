@@ -25,13 +25,13 @@ class _DuesPageState extends State<DuesPage> {
   }
 
   Future<void> _load() => guard(context, () async {
-      final dues = calculateDues(
-        await DataService.getWorks(),
-        await DataService.getPayments(),
-        companySource: Source.companies.label,
-      );
-      if (mounted) setState(() => _dues = dues);
-    });
+    final dues = calculateDues(
+      await DataService.getWorks(),
+      await DataService.getPayments(),
+      companySource: Source.companies.label,
+    );
+    if (mounted) setState(() => _dues = dues);
+  });
 
   Future<void> _openAccount(Due due) async {
     await Navigator.push(
@@ -83,7 +83,10 @@ class _DuesPageState extends State<DuesPage> {
         appBar: AppBar(
           title: const Text('المتأخرات'),
           bottom: const TabBar(
-            tabs: [Tab(text: 'ليك عند الناس'), Tab(text: 'عليك للناس')],
+            tabs: [
+              Tab(text: 'ليك عند الناس'),
+              Tab(text: 'عليك للناس'),
+            ],
           ),
         ),
         body: TabBarView(

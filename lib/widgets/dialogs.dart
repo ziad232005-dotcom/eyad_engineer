@@ -25,22 +25,22 @@ Future<bool> confirmDelete(BuildContext context) async {
 
 class FormFieldSpec {
   const FormFieldSpec(this.label, {this.initial = '', this.obscure = false})
-      : isDate = false,
-        choices = null;
+    : isDate = false,
+      choices = null;
 
   /// A date picker. The value is `yyyy-mm-dd`.
   const FormFieldSpec.date(this.label, {required this.initial})
-      : isDate = true,
-        obscure = false,
-        choices = null;
+    : isDate = true,
+      obscure = false,
+      choices = null;
 
   /// A drop-down. The value is the chosen key of [choices].
   const FormFieldSpec.choice(
     this.label, {
     required Map<String, String> this.choices,
     this.initial = '',
-  })  : isDate = false,
-        obscure = false;
+  }) : isDate = false,
+       obscure = false;
 
   final String label;
   final String initial;
@@ -85,10 +85,9 @@ class _FormDialogState extends State<_FormDialog> {
     super.dispose();
   }
 
-  void _submit() => Navigator.pop(
-        context,
-        [for (final controller in _controllers) controller.text],
-      );
+  void _submit() => Navigator.pop(context, [
+    for (final controller in _controllers) controller.text,
+  ]);
 
   Future<void> _pickDate(TextEditingController controller) async {
     final picked = await showDatePicker(
@@ -160,15 +159,11 @@ class _FormDialogState extends State<_FormDialog> {
 }
 
 void showMessage(BuildContext context, String message) {
-  ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(message)));
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 }
 
 /// Runs [action] and shows any failure to the user instead of hiding it.
-Future<void> guard(
-  BuildContext context,
-  Future<void> Function() action,
-) async {
+Future<void> guard(BuildContext context, Future<void> Function() action) async {
   try {
     await action();
   } catch (error) {

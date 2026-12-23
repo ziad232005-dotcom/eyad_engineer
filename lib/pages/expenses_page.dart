@@ -27,26 +27,30 @@ class _ExpensesPageState extends State<ExpensesPage> {
   }
 
   Future<void> _load() => guard(context, () async {
-        final expenses = await DataService.getExpenses();
-        final projects = await DataService.getProjects();
-        if (mounted) {
-          setState(() {
-            _projects = projects;
-            _expenses = withProjectNames(expenses, projects);
-          });
-        }
+    final expenses = await DataService.getExpenses();
+    final projects = await DataService.getProjects();
+    if (mounted) {
+      setState(() {
+        _projects = projects;
+        _expenses = withProjectNames(expenses, projects);
       });
+    }
+  });
 
   Future<void> _save([Map<String, Object?>? existing]) async {
     final values = await showFormDialog(
       context,
       title: existing == null ? 'إضافة مصروف' : 'تعديل مصروف',
       fields: [
-        FormFieldSpec.date('التاريخ',
-            initial: '${existing?['date'] ?? today()}'),
-        FormFieldSpec.choice('المشروع',
-            choices: projectChoices(_projects),
-            initial: '${existing?['project_id'] ?? ''}'),
+        FormFieldSpec.date(
+          'التاريخ',
+          initial: '${existing?['date'] ?? today()}',
+        ),
+        FormFieldSpec.choice(
+          'المشروع',
+          choices: projectChoices(_projects),
+          initial: '${existing?['project_id'] ?? ''}',
+        ),
         FormFieldSpec('المبلغ', initial: '${existing?['amount'] ?? ''}'),
         FormFieldSpec('البيان', initial: '${existing?['note'] ?? ''}'),
       ],
@@ -87,9 +91,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('المصروفات العامة'),
-        actions: [
-          IconButton(icon: const Icon(Icons.add), onPressed: _save),
-        ],
+        actions: [IconButton(icon: const Icon(Icons.add), onPressed: _save)],
       ),
       body: Column(
         children: [

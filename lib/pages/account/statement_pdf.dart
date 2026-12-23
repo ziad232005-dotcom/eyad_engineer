@@ -5,12 +5,18 @@ import 'package:printing/printing.dart';
 
 import '../../utils/format.dart';
 
-/// Prints the account statement of one worker, supplier or company.
-Future<void> printStatement({
+/// Opens the print dialog for a statement built by [buildStatement].
+Future<void> printStatement(Uint8List statement) async {
+  await Printing.layoutPdf(onLayout: (format) async => statement);
+}
+
+/// The account statement of one worker, supplier or company as a PDF.
+Future<Uint8List> buildStatement({
   required String name,
   required String source,
   required List<Map<String, Object?>> works,
   required List<Map<String, Object?>> payments,
+  String transferDetails = '',
 }) async {
   final font = pw.Font.ttf(
     await rootBundle.load('assets/fonts/Cairo-Regular.ttf'),
@@ -27,17 +33,16 @@ Future<void> printStatement({
         headers: headers,
         data: data,
         cellAlignment: pw.Alignment.center,
-        headerDecoration:
-            const pw.BoxDecoration(color: PdfColors.blueGrey100),
+        headerDecoration: const pw.BoxDecoration(color: PdfColors.blueGrey100),
       );
 
   pw.Widget signature(String title) => pw.Column(
-        children: [
-          pw.Text(title),
-          pw.SizedBox(height: 35),
-          pw.Text('................'),
-        ],
-      );
+    children: [
+      pw.Text(title),
+      pw.SizedBox(height: 35),
+      pw.Text('................'),
+    ],
+  );
 
   final document = pw.Document(
     theme: pw.ThemeData.withFont(base: font, bold: font),
@@ -64,6 +69,7 @@ Future<void> printStatement({
         pw.Text('الاسم : $name'),
         pw.Text('النوع : $source'),
         pw.Text('تاريخ الطباعة : ${today()}'),
+        if (transferDetails.isNotEmpty) pw.Text('التحويل : $transferDetails'),
         pw.SizedBox(height: 20),
         table(
           ['التاريخ', 'البيان', 'الكمية', 'السعر', 'الإجمالي'],
@@ -109,5 +115,5 @@ Future<void> printStatement({
     ),
   );
 
-  await Printing.layoutPdf(onLayout: (format) => document.save());
+  return document.save();
 }

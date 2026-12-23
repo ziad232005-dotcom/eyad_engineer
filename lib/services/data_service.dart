@@ -41,11 +41,10 @@ class DataService {
     Session.require(Permission.manageLists);
 
     final db = await AppDatabase.instance;
-    await db.insert(
-      'categories',
-      {'source': source, 'name': name},
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
+    await db.insert('categories', {
+      'source': source,
+      'name': name,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
     await AuditLog.write(db, 'إضافة قسم', '$source: $name');
   }
 
@@ -115,9 +114,7 @@ class DataService {
       ...payments,
       for (final expense in expenses)
         {...expense, 'source': expensesLabel, 'name': '-'},
-    ]..sort(
-        (a, b) => (a['date'] as String).compareTo(b['date'] as String),
-      );
+    ]..sort((a, b) => (a['date'] as String).compareTo(b['date'] as String));
   }
 
   static Future<bool> deletePayment(int id) => _delete('payments', id);
@@ -203,8 +200,12 @@ class DataService {
     final db = await AppDatabase.instance;
     await db.transaction((txn) async {
       await _requireFreeName(txn, 'projects', name, id);
-      await txn.update('projects', {'name': name},
-          where: 'id = ?', whereArgs: [id]);
+      await txn.update(
+        'projects',
+        {'name': name},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
       await AuditLog.write(txn, 'تعديل اسم', 'projects #$id -> $name');
     });
   }
@@ -227,17 +228,9 @@ class DataService {
   static Future<bool> deleteExpense(int id) => _delete('expenses', id);
 
   /// Renames a worker, supplier or company together with all their records.
-  static Future<void> renamePerson(
-    String source,
-    int id,
-    String name,
-  ) async {
+  static Future<void> renamePerson(String source, int id, String name) async {
     _requireSource(source, Permission.editRecords);
-    final table = switch (source) {
-      'عمال' => 'workers',
-      'موردين' => 'suppliers',
-      _ => 'companies',
-    };
+    final table = _personTable(source);
 
     final db = await AppDatabase.instance;
     await db.transaction((txn) async {
@@ -259,7 +252,61 @@ class DataService {
     });
   }
 
+  // Contact and transfer details
+
+  static Future<Map<String, Object?>?> getPerson(
+    String source,
+    String name,
+  ) async {
+    _requireSource(source, Permission.recordPayments);
+
+    final db = await AppDatabase.instance;
+    final rows = await db.query(
+      _personTable(source),
+      where: 'name = ?',
+      whereArgs: [name],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first;
+  }
+
+  /// Changing where money is sent is sensitive, so old and new are logged.
+  static Future<void> updateContact(
+    String source,
+    int id, {
+    required String phone,
+    required String transferMethod,
+    required String transferNumber,
+  }) async {
+    _requireSource(source, Permission.manageLists);
+    final table = _personTable(source);
+    final changes = {
+      'phone': phone,
+      'transfer_method': transferMethod,
+      'transfer_number': transferNumber,
+    };
+
+    final db = await AppDatabase.instance;
+    await db.transaction((txn) async {
+      final before = await txn.query(table, where: 'id = ?', whereArgs: [id]);
+      if (before.isEmpty) return;
+
+      await txn.update(table, changes, where: 'id = ?', whereArgs: [id]);
+      await AuditLog.write(
+        txn,
+        'تعديل بيانات التواصل',
+        '$table #$id ${before.first} -> $changes',
+      );
+    });
+  }
+
   // Helpers
+
+  static String _personTable(String source) => switch (source) {
+    'عمال' => 'workers',
+    'موردين' => 'suppliers',
+    _ => 'companies',
+  };
 
   static Future<void> _requireFreeName(
     DatabaseExecutor db,
@@ -339,7 +386,15 @@ class DataService {
     Session.require(permission);
 
     final db = await AppDatabase.instance;
-    return db.query(table, orderBy: 'id');
+    final rows = await db.query(table, orderBy: 'id');
+    if (Session.can(Permission.recordPayments)) return rows;
+
+    // Phone and transfer numbers are hidden from restricted roles.
+    const private = {'phone', 'transfer_method', 'transfer_number'};
+    return [
+      for (final row in rows)
+        {...row}..removeWhere((column, _) => private.contains(column)),
+    ];
   }
 
   /// Works and payments of companies are hidden from restricted roles.
@@ -381,11 +436,7 @@ class DataService {
       if (before.isEmpty) return false;
 
       await txn.update(table, row, where: 'id = ?', whereArgs: [id]);
-      await AuditLog.write(
-        txn,
-        'تعديل',
-        '$table #$id ${before.first} -> $row',
-      );
+      await AuditLog.write(txn, 'تعديل', '$table #$id ${before.first} -> $row');
       return true;
     });
   }

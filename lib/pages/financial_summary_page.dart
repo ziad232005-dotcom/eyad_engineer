@@ -41,11 +41,7 @@ class _FinancialSummaryPageState extends State<FinancialSummaryPage> {
   bool _inRange(Map<String, Object?> row) =>
       isInRange(row['date'], _range?.start, _range?.end);
 
-  double _total(
-    List<Map<String, Object?>> rows,
-    String column,
-    Source source,
-  ) {
+  double _total(List<Map<String, Object?>> rows, String column, Source source) {
     return sumOf(
       rows.where((row) => row['source'] == source.label && _inRange(row)),
       column,
@@ -72,7 +68,8 @@ class _FinancialSummaryPageState extends State<FinancialSummaryPage> {
   Widget build(BuildContext context) {
     final expenses = sumOf(_expenses.where(_inRange), 'amount');
     // Profit is the value of company work minus the cost of doing it.
-    final profit = _total(_works, 'total', Source.companies) -
+    final profit =
+        _total(_works, 'total', Source.companies) -
         _total(_works, 'total', Source.workers) -
         _total(_works, 'total', Source.suppliers) -
         expenses;

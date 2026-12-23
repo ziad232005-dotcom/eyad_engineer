@@ -27,19 +27,19 @@ class _ProjectsPageState extends State<ProjectsPage> {
   }
 
   Future<void> _load() => guard(context, () async {
-        final projects = await DataService.getProjects();
-        final works = await DataService.getWorks();
-        final payments = await DataService.getPayments();
-        final expenses = await DataService.getExpenses();
-        if (mounted) {
-          setState(() {
-            _projects = projects;
-            _works = works;
-            _payments = payments;
-            _expenses = expenses;
-          });
-        }
+    final projects = await DataService.getProjects();
+    final works = await DataService.getWorks();
+    final payments = await DataService.getPayments();
+    final expenses = await DataService.getExpenses();
+    if (mounted) {
+      setState(() {
+        _projects = projects;
+        _works = works;
+        _payments = payments;
+        _expenses = expenses;
       });
+    }
+  });
 
   Future<void> _add() async {
     final values = await showFormDialog(
@@ -88,10 +88,13 @@ class _ProjectsPageState extends State<ProjectsPage> {
 
     final works = _works.where(ofProject);
     final value = sumOf(works.where(isCompany), 'total');
-    final cost = sumOf(works.where((row) => !isCompany(row)), 'total') +
+    final cost =
+        sumOf(works.where((row) => !isCompany(row)), 'total') +
         sumOf(_expenses.where(ofProject), 'amount');
-    final received =
-        sumOf(_payments.where(ofProject).where(isCompany), 'amount');
+    final received = sumOf(
+      _payments.where(ofProject).where(isCompany),
+      'amount',
+    );
     final profit = value - cost;
 
     return Card(

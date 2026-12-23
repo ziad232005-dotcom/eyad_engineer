@@ -29,15 +29,15 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   Future<void> _load() => guard(context, () async {
-        final users = await AuthService.users();
-        final log = await AuditLog.latest();
-        if (mounted) {
-          setState(() {
-            _users = users;
-            _log = log;
-          });
-        }
+    final users = await AuthService.users();
+    final log = await AuditLog.latest();
+    if (mounted) {
+      setState(() {
+        _users = users;
+        _log = log;
       });
+    }
+  });
 
   Future<void> _addUser(Role role) async {
     final values = await showFormDialog(
@@ -96,38 +96,37 @@ class _AdminPageState extends State<AdminPage> {
 
   /// Restores a chosen backup file, replacing the current data.
   Future<void> _restore() => guard(context, () async {
-        final backups = await BackupService.backups();
-        if (!mounted) return;
-        if (backups.isEmpty) {
-          showMessage(context, 'مفيش نسخ في فولدر EyadBackups');
-          return;
-        }
+    final backups = await BackupService.backups();
+    if (!mounted) return;
+    if (backups.isEmpty) {
+      showMessage(context, 'مفيش نسخ في فولدر EyadBackups');
+      return;
+    }
 
-        final values = await showFormDialog(
-          context,
-          title: 'استرجاع نسخة (هتستبدل البيانات الحالية)',
-          fields: [
-            FormFieldSpec.choice(
-              'النسخة',
-              choices: {
-                for (final file in backups)
-                  file.path: file.uri.pathSegments.last,
-              },
-              initial: backups.first.path,
-            ),
-            const FormFieldSpec('كلمة مرور النسخة', obscure: true),
-          ],
-        );
-        if (values == null) return;
+    final values = await showFormDialog(
+      context,
+      title: 'استرجاع نسخة (هتستبدل البيانات الحالية)',
+      fields: [
+        FormFieldSpec.choice(
+          'النسخة',
+          choices: {
+            for (final file in backups) file.path: file.uri.pathSegments.last,
+          },
+          initial: backups.first.path,
+        ),
+        const FormFieldSpec('كلمة مرور النسخة', obscure: true),
+      ],
+    );
+    if (values == null) return;
 
-        await BackupService.restore(File(values[0]), values[1]);
-        if (!mounted) return;
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const LoginPage()),
-          (route) => false,
-        );
-      });
+    await BackupService.restore(File(values[0]), values[1]);
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+      (route) => false,
+    );
+  });
 
   Widget _usersTab() {
     return ListView(
@@ -170,10 +169,7 @@ class _AdminPageState extends State<AdminPage> {
           onPressed: _backup,
           child: const Text('عمل نسخة احتياطية'),
         ),
-        OutlinedButton(
-          onPressed: _restore,
-          child: const Text('استرجاع نسخة'),
-        ),
+        OutlinedButton(onPressed: _restore, child: const Text('استرجاع نسخة')),
       ],
     );
   }
@@ -186,7 +182,10 @@ class _AdminPageState extends State<AdminPage> {
         appBar: AppBar(
           title: const Text('الإدارة'),
           bottom: const TabBar(
-            tabs: [Tab(text: 'المستخدمين'), Tab(text: 'سجل العمليات')],
+            tabs: [
+              Tab(text: 'المستخدمين'),
+              Tab(text: 'سجل العمليات'),
+            ],
           ),
         ),
         body: TabBarView(

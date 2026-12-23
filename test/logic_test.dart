@@ -3,6 +3,7 @@ import 'package:eyad_engineer/security/permissions.dart';
 import 'package:eyad_engineer/utils/date_range.dart';
 import 'package:eyad_engineer/utils/dues.dart';
 import 'package:eyad_engineer/utils/parse_number.dart';
+import 'package:eyad_engineer/utils/whatsapp_number.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -25,6 +26,14 @@ void main() {
     expect(parsePositiveNumber('١٢٫٥'), 12.5);
     expect(parsePositiveNumber('-1'), null);
     expect(parsePositiveNumber('abc'), null);
+  });
+
+  test('phone numbers become international', () {
+    expect(whatsAppNumber('010 1234 5678'), '201012345678');
+    expect(whatsAppNumber('+201012345678'), '201012345678');
+    expect(whatsAppNumber('٠١٠١٢٣٤٥٦٧٨'), '201012345678');
+    expect(whatsAppNumber('12345'), null);
+    expect(whatsAppNumber('abc'), null);
   });
 
   test('date range includes both ends', () {

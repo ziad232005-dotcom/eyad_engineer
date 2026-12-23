@@ -29,18 +29,19 @@ class _PeoplePageState extends State<PeoplePage> {
   }
 
   Future<void> _load() => guard(context, () async {
-        final all = await switch (widget.source) {
-          Source.workers => DataService.getWorkers(),
-          Source.suppliers => DataService.getSuppliers(),
-          Source.companies => DataService.getCompanies(),
-        };
-        final people = all
-            .where((person) =>
-                widget.category == null ||
-                person['category'] == widget.category)
-            .toList();
-        if (mounted) setState(() => _people = people);
-      });
+    final all = await switch (widget.source) {
+      Source.workers => DataService.getWorkers(),
+      Source.suppliers => DataService.getSuppliers(),
+      Source.companies => DataService.getCompanies(),
+    };
+    final people = all
+        .where(
+          (person) =>
+              widget.category == null || person['category'] == widget.category,
+        )
+        .toList();
+    if (mounted) setState(() => _people = people);
+  });
 
   Future<void> _add() async {
     final values = await showFormDialog(

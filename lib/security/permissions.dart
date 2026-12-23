@@ -20,11 +20,12 @@ enum Role {
   final String label;
 
   bool can(Permission permission) => switch (this) {
-        Role.manager => true,
-        Role.accountant => permission != Permission.deleteRecords &&
-            permission != Permission.manageUsers,
-        Role.supervisor => permission == Permission.recordWork,
-      };
+    Role.manager => true,
+    Role.accountant =>
+      permission != Permission.deleteRecords &&
+          permission != Permission.manageUsers,
+    Role.supervisor => permission == Permission.recordWork,
+  };
 }
 
 class PermissionDenied implements Exception {

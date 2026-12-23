@@ -26,10 +26,9 @@ class _CategoriesPageState extends State<CategoriesPage> {
   }
 
   Future<void> _load() => guard(context, () async {
-        final categories =
-            await DataService.getCategories(widget.source.label);
-        if (mounted) setState(() => _categories = categories);
-      });
+    final categories = await DataService.getCategories(widget.source.label);
+    if (mounted) setState(() => _categories = categories);
+  });
 
   Future<void> _add() async {
     final values = await showFormDialog(
@@ -81,10 +80,8 @@ class _CategoriesPageState extends State<CategoriesPage> {
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => PeoplePage(
-                      source: widget.source,
-                      category: category,
-                    ),
+                    builder: (_) =>
+                        PeoplePage(source: widget.source, category: category),
                   ),
                 ),
               ),

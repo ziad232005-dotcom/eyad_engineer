@@ -44,8 +44,9 @@ class AuthService {
 
     final user = rows.first;
     final id = user['id'] as int;
-    final lockedUntil =
-        DateTime.tryParse((user['locked_until'] as String?) ?? '');
+    final lockedUntil = DateTime.tryParse(
+      (user['locked_until'] as String?) ?? '',
+    );
 
     if (lockedUntil != null && lockedUntil.isAfter(DateTime.now())) {
       throw const AuthError('الحساب مقفول مؤقتا، جرب بعد 5 دقائق');

@@ -29,19 +29,17 @@ class _WorkTabState extends State<WorkTab> {
   Widget build(BuildContext context) {
     final query = _search.toLowerCase();
     final visible = widget.works
-        .where((work) =>
-            '${work['description']} ${work['note']} ${work['project']}'
-                .toLowerCase()
-                .contains(query))
+        .where(
+          (work) => '${work['description']} ${work['note']} ${work['project']}'
+              .toLowerCase()
+              .contains(query),
+        )
         .toList();
 
     return Column(
       children: [
         SearchField(onChanged: (value) => setState(() => _search = value)),
-        ElevatedButton(
-          onPressed: widget.onAdd,
-          child: const Text('إضافة شغل'),
-        ),
+        ElevatedButton(onPressed: widget.onAdd, child: const Text('إضافة شغل')),
         Expanded(
           child: RecordsTable(
             columns: const {
