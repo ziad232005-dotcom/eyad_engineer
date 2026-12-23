@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../services/api_service.dart';
+import '../services/data_service.dart';
+import '../utils/date_range.dart';
 import '../utils/format.dart';
+import '../widgets/amount_card.dart';
+import '../widgets/date_range_filter.dart';
 import '../widgets/dialogs.dart';
 import 'people/source.dart';
 
@@ -22,9 +25,9 @@ class _FinancialSummaryPageState extends State<FinancialSummaryPage> {
   void initState() {
     super.initState();
     guard(context, () async {
-      final works = await ApiService.getWorks();
-      final payments = await ApiService.getPayments();
-      final expenses = await ApiService.getExpenses();
+      final works = await DataService.getWorks();
+      final payments = await DataService.getPayments();
+      final expenses = await DataService.getExpenses();
       if (mounted) {
         setState(() {
           _works = works;
@@ -35,22 +38,8 @@ class _FinancialSummaryPageState extends State<FinancialSummaryPage> {
     });
   }
 
-  Future<void> _pickRange() async {
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
-      initialDateRange: _range,
-    );
-    if (picked != null && mounted) setState(() => _range = picked);
-  }
-
-  bool _inRange(Map<String, Object?> row) {
-    if (_range == null) return true;
-
-    final date = DateTime.parse(row['date'] as String);
-    return !date.isBefore(_range!.start) && !date.isAfter(_range!.end);
-  }
+  bool _inRange(Map<String, Object?> row) =>
+      isInRange(row['date'], _range?.start, _range?.end);
 
   double _total(
     List<Map<String, Object?>> rows,
@@ -87,44 +76,22 @@ class _FinancialSummaryPageState extends State<FinancialSummaryPage> {
         _total(_works, 'total', Source.workers) -
         _total(_works, 'total', Source.suppliers) -
         expenses;
-    String day(DateTime date) => '${date.day}/${date.month}/${date.year}';
 
     return Scaffold(
       appBar: AppBar(title: const Text('الملخص المالي')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          ElevatedButton.icon(
-            onPressed: _pickRange,
-            icon: const Icon(Icons.date_range),
-            label: Text(
-              _range == null
-                  ? 'اختر الفترة'
-                  : '${day(_range!.start)} - ${day(_range!.end)}',
-            ),
-          ),
-          TextButton(
-            onPressed: () => setState(() => _range = null),
-            child: const Text('عرض كل البيانات'),
+          DateRangeFilter(
+            range: _range,
+            onChanged: (range) => setState(() => _range = range),
           ),
           for (final source in Source.values) _section(source),
-          Card(
-            child: ListTile(
-              title: const Text('المصروفات العامة'),
-              trailing: Text(formatNumber(expenses)),
-            ),
-          ),
-          Card(
-            child: ListTile(
-              title: const Text('إجمالي الربح'),
-              trailing: Text(
-                formatNumber(profit),
-                style: TextStyle(
-                  color: profit >= 0 ? Colors.green : Colors.red,
-                  fontSize: 22,
-                ),
-              ),
-            ),
+          AmountCard('المصروفات العامة', expenses),
+          AmountCard(
+            'إجمالي الربح',
+            profit,
+            color: profit >= 0 ? Colors.green : Colors.red,
           ),
         ],
       ),

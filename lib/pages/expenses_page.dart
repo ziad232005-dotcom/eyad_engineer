@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../security/permissions.dart';
-import '../services/api_service.dart';
+import '../services/data_service.dart';
 import '../utils/format.dart';
 import '../utils/parse_number.dart';
 import '../utils/projects.dart';
@@ -27,8 +27,8 @@ class _ExpensesPageState extends State<ExpensesPage> {
   }
 
   Future<void> _load() => guard(context, () async {
-        final expenses = await ApiService.getExpenses();
-        final projects = await ApiService.getProjects();
+        final expenses = await DataService.getExpenses();
+        final projects = await DataService.getProjects();
         if (mounted) {
           setState(() {
             _projects = projects;
@@ -67,8 +67,8 @@ class _ExpensesPageState extends State<ExpensesPage> {
         'note': note,
       };
       existing == null
-          ? await ApiService.addExpense(data)
-          : await ApiService.updateExpense(existing['id'] as int, data);
+          ? await DataService.addExpense(data)
+          : await DataService.updateExpense(existing['id'] as int, data);
       await _load();
     });
   }
@@ -77,7 +77,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
     if (!await confirmDelete(context) || !mounted) return;
 
     await guard(context, () async {
-      await ApiService.deleteExpense(id);
+      await DataService.deleteExpense(id);
       await _load();
     });
   }

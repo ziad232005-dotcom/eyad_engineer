@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../security/permissions.dart';
-import '../../services/api_service.dart';
+import '../../services/data_service.dart';
 import '../../widgets/dialogs.dart';
 import 'people_page.dart';
 import 'source.dart';
@@ -27,7 +27,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
 
   Future<void> _load() => guard(context, () async {
         final categories =
-            await ApiService.getCategories(widget.source.label);
+            await DataService.getCategories(widget.source.label);
         if (mounted) setState(() => _categories = categories);
       });
 
@@ -41,7 +41,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
     if (name.isEmpty || !mounted) return;
 
     await guard(context, () async {
-      await ApiService.addCategory(widget.source.label, name);
+      await DataService.addCategory(widget.source.label, name);
       await _load();
     });
   }
@@ -50,7 +50,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
     if (!await confirmDelete(context) || !mounted) return;
 
     await guard(context, () async {
-      await ApiService.deleteCategory(widget.source.label, name);
+      await DataService.deleteCategory(widget.source.label, name);
       await _load();
     });
   }

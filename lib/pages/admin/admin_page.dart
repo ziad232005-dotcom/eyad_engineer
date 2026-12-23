@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../security/permissions.dart';
@@ -92,7 +94,7 @@ class _AdminPageState extends State<AdminPage> {
     });
   }
 
-  /// Restores the newest backup file, replacing the current data.
+  /// Restores a chosen backup file, replacing the current data.
   Future<void> _restore() => guard(context, () async {
         final backups = await BackupService.backups();
         if (!mounted) return;
@@ -103,12 +105,22 @@ class _AdminPageState extends State<AdminPage> {
 
         final values = await showFormDialog(
           context,
-          title: 'استرجاع آخر نسخة (هتستبدل البيانات الحالية)',
-          fields: const [FormFieldSpec('كلمة مرور النسخة', obscure: true)],
+          title: 'استرجاع نسخة (هتستبدل البيانات الحالية)',
+          fields: [
+            FormFieldSpec.choice(
+              'النسخة',
+              choices: {
+                for (final file in backups)
+                  file.path: file.uri.pathSegments.last,
+              },
+              initial: backups.first.path,
+            ),
+            const FormFieldSpec('كلمة مرور النسخة', obscure: true),
+          ],
         );
         if (values == null) return;
 
-        await BackupService.restore(backups.first, values.first);
+        await BackupService.restore(File(values[0]), values[1]);
         if (!mounted) return;
         Navigator.pushAndRemoveUntil(
           context,
@@ -160,7 +172,7 @@ class _AdminPageState extends State<AdminPage> {
         ),
         OutlinedButton(
           onPressed: _restore,
-          child: const Text('استرجاع آخر نسخة'),
+          child: const Text('استرجاع نسخة'),
         ),
       ],
     );

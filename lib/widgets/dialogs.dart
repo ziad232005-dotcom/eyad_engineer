@@ -110,7 +110,8 @@ class _FormDialogState extends State<_FormDialog> {
     final choices = field.choices;
     if (choices != null) {
       return DropdownButtonFormField<String>(
-        initialValue: choices.containsKey(field.initial) ? field.initial : '',
+        initialValue: choices.containsKey(field.initial) ? field.initial : null,
+        isExpanded: true,
         decoration: decoration,
         items: [
           for (final choice in choices.entries)

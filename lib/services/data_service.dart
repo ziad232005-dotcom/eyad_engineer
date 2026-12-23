@@ -16,7 +16,7 @@ class DataError implements Exception {
 
 /// Data access for the screens. Every call checks the user's permissions here,
 /// so hiding a button is never the only protection.
-class ApiService {
+class DataService {
   static const _companies = 'شركات';
 
   /// How general expenses appear in the cash box.
@@ -197,6 +197,18 @@ class ApiService {
     return _delete('projects', id);
   }
 
+  static Future<void> renameProject(int id, String name) async {
+    Session.require(Permission.editRecords);
+
+    final db = await AppDatabase.instance;
+    await db.transaction((txn) async {
+      await _requireFreeName(txn, 'projects', name, id);
+      await txn.update('projects', {'name': name},
+          where: 'id = ?', whereArgs: [id]);
+      await AuditLog.write(txn, 'تعديل اسم', 'projects #$id -> $name');
+    });
+  }
+
   // General expenses
 
   static Future<List<Map<String, Object?>>> getExpenses() =>
@@ -214,7 +226,55 @@ class ApiService {
 
   static Future<bool> deleteExpense(int id) => _delete('expenses', id);
 
+  /// Renames a worker, supplier or company together with all their records.
+  static Future<void> renamePerson(
+    String source,
+    int id,
+    String name,
+  ) async {
+    _requireSource(source, Permission.editRecords);
+    final table = switch (source) {
+      'عمال' => 'workers',
+      'موردين' => 'suppliers',
+      _ => 'companies',
+    };
+
+    final db = await AppDatabase.instance;
+    await db.transaction((txn) async {
+      final rows = await txn.query(table, where: 'id = ?', whereArgs: [id]);
+      if (rows.isEmpty) return;
+      await _requireFreeName(txn, table, name, id);
+
+      final oldName = rows.first['name'];
+      await txn.update(table, {'name': name}, where: 'id = ?', whereArgs: [id]);
+      for (final records in ['works', 'payments']) {
+        await txn.update(
+          records,
+          {'name': name},
+          where: 'name = ? AND source = ?',
+          whereArgs: [oldName, source],
+        );
+      }
+      await AuditLog.write(txn, 'تعديل اسم', '$source: $oldName -> $name');
+    });
+  }
+
   // Helpers
+
+  static Future<void> _requireFreeName(
+    DatabaseExecutor db,
+    String table,
+    String name,
+    int id,
+  ) async {
+    final taken = await db.query(
+      table,
+      where: 'name = ? AND id != ?',
+      whereArgs: [name, id],
+      limit: 1,
+    );
+    if (taken.isNotEmpty) throw const DataError('الاسم ده موجود بالفعل');
+  }
 
   // Records are linked to a person by name, so names are unique per source and
   // a person with records cannot be removed.

@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../../security/permissions.dart';
-import '../../services/api_service.dart';
+import '../../services/data_service.dart';
 import '../../utils/format.dart';
 import '../../utils/parse_number.dart';
 import '../../utils/projects.dart';
 import '../../widgets/dialogs.dart';
-import '../../widgets/records_table.dart';
 import '../people/source.dart';
 import 'statement_pdf.dart';
+import 'tabs/payments_tab.dart';
+import 'tabs/summary_tab.dart';
+import 'tabs/work_tab.dart';
 
 /// Work, payments and balance of one worker, supplier or company.
 class AccountPage extends StatefulWidget {
@@ -27,12 +29,10 @@ class _AccountPageState extends State<AccountPage> {
   List<Map<String, Object?>> _works = [];
   List<Map<String, Object?>> _payments = [];
   List<Map<String, Object?>> _projects = [];
-  String _search = '';
 
   bool get _seesPayments => Session.can(Permission.recordPayments);
-
-  double get _totalWork => sumOf(_works, 'total');
-  double get _totalPaid => sumOf(_payments, 'amount');
+  bool get _canEdit => Session.can(Permission.editRecords);
+  bool get _canDelete => Session.can(Permission.deleteRecords);
 
   @override
   void initState() {
@@ -44,12 +44,12 @@ class _AccountPageState extends State<AccountPage> {
       row['name'] == widget.name && row['source'] == widget.source.label;
 
   Future<void> _load() => guard(context, () async {
-        final works = (await ApiService.getWorks()).where(_isMine).toList();
+        final works = (await DataService.getWorks()).where(_isMine).toList();
         final payments = _seesPayments
-            ? (await ApiService.getPayments()).where(_isMine).toList()
+            ? (await DataService.getPayments()).where(_isMine).toList()
             : <Map<String, Object?>>[];
 
-        final projects = await ApiService.getProjects();
+        final projects = await DataService.getProjects();
 
         if (mounted) {
           setState(() {
@@ -95,8 +95,8 @@ class _AccountPageState extends State<AccountPage> {
         'source': widget.source.label,
       };
       existing == null
-          ? await ApiService.addWork(data)
-          : await ApiService.updateWork(existing['id'] as int, data);
+          ? await DataService.addWork(data)
+          : await DataService.updateWork(existing['id'] as int, data);
       await _load();
     });
   }
@@ -130,8 +130,8 @@ class _AccountPageState extends State<AccountPage> {
         'source': widget.source.label,
       };
       existing == null
-          ? await ApiService.addPayment(data)
-          : await ApiService.updatePayment(existing['id'] as int, data);
+          ? await DataService.addPayment(data)
+          : await DataService.updatePayment(existing['id'] as int, data);
       await _load();
     });
   }
@@ -154,98 +154,6 @@ class _AccountPageState extends State<AccountPage> {
           payments: _payments,
         ),
       );
-
-  Widget _workTab() {
-    final query = _search.toLowerCase();
-    final visible = _works
-        .where((work) => '${work['description']} ${work['note']}'
-            .toLowerCase()
-            .contains(query))
-        .toList();
-
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: TextField(
-            decoration: const InputDecoration(
-              labelText: 'بحث',
-              prefixIcon: Icon(Icons.search),
-            ),
-            onChanged: (value) => setState(() => _search = value),
-          ),
-        ),
-        ElevatedButton(onPressed: _saveWork, child: const Text('إضافة شغل')),
-        Expanded(
-          child: RecordsTable(
-            columns: const {
-              'date': 'التاريخ',
-              'project': 'المشروع',
-              'description': 'البيان',
-              'qty': 'الكمية',
-              'price': 'السعر',
-              'total': 'الإجمالي',
-              'note': 'ملاحظات',
-            },
-            rows: visible,
-            onEdit: Session.can(Permission.editRecords) ? _saveWork : null,
-            onDelete: Session.can(Permission.deleteRecords)
-                ? (row) => _delete(ApiService.deleteWork, row['id'] as int)
-                : null,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _paymentsTab() {
-    return Column(
-      children: [
-        const SizedBox(height: 8),
-        ElevatedButton(
-          onPressed: _savePayment,
-          child: const Text('تسجيل دفعة'),
-        ),
-        Expanded(
-          child: RecordsTable(
-            columns: const {
-              'date': 'التاريخ',
-              'project': 'المشروع',
-              'amount': 'المبلغ',
-              'note': 'ملاحظات',
-            },
-            rows: _payments,
-            onEdit: Session.can(Permission.editRecords) ? _savePayment : null,
-            onDelete: Session.can(Permission.deleteRecords)
-                ? (row) => _delete(ApiService.deletePayment, row['id'] as int)
-                : null,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _summaryTab() {
-    Widget line(String title, double value, Color color) => Card(
-          child: ListTile(
-            title: Text(title),
-            trailing: Text(
-              formatNumber(value),
-              style: TextStyle(color: color, fontSize: 18),
-            ),
-          ),
-        );
-
-    return ListView(
-      padding: const EdgeInsets.all(10),
-      children: [
-        line('إجمالي الكميات', sumOf(_works, 'qty'), Colors.orange),
-        line('إجمالي الحساب', _totalWork, Colors.blue),
-        line('المدفوع', _totalPaid, Colors.green),
-        line('المتبقي', _totalWork - _totalPaid, Colors.red),
-      ],
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -274,8 +182,26 @@ class _AccountPageState extends State<AccountPage> {
         ),
         body: TabBarView(
           children: [
-            _workTab(),
-            if (_seesPayments) ...[_paymentsTab(), _summaryTab()],
+            WorkTab(
+              works: _works,
+              onAdd: _saveWork,
+              onEdit: _canEdit ? _saveWork : null,
+              onDelete: _canDelete
+                  ? (row) => _delete(DataService.deleteWork, row['id'] as int)
+                  : null,
+            ),
+            if (_seesPayments) ...[
+              PaymentsTab(
+                payments: _payments,
+                onAdd: _savePayment,
+                onEdit: _canEdit ? _savePayment : null,
+                onDelete: _canDelete
+                    ? (row) =>
+                        _delete(DataService.deletePayment, row['id'] as int)
+                    : null,
+              ),
+              SummaryTab(works: _works, payments: _payments),
+            ],
           ],
         ),
       ),

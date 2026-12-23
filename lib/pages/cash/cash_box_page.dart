@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../services/api_service.dart';
+import '../../services/data_service.dart';
+import '../../utils/date_range.dart';
 import '../../utils/format.dart';
+import '../../widgets/date_range_filter.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/records_table.dart';
 import '../people/source.dart';
@@ -17,12 +19,13 @@ class CashBoxPage extends StatefulWidget {
 class _CashBoxPageState extends State<CashBoxPage> {
   List<Map<String, Object?>> _entries = [];
   String? _filter;
+  DateTimeRange? _range;
 
   @override
   void initState() {
     super.initState();
     guard(context, () async {
-      final entries = await ApiService.getCash();
+      final entries = await DataService.getCash();
       if (mounted) setState(() => _entries = entries);
     });
   }
@@ -30,7 +33,9 @@ class _CashBoxPageState extends State<CashBoxPage> {
   @override
   Widget build(BuildContext context) {
     final visible = _entries
-        .where((entry) => _filter == null || entry['source'] == _filter)
+        .where((entry) =>
+            (_filter == null || entry['source'] == _filter) &&
+            isInRange(entry['date'], _range?.start, _range?.end))
         .toList();
     bool isIncome(Map<String, Object?> entry) =>
         entry['source'] == Source.companies.label;
@@ -57,13 +62,17 @@ class _CashBoxPageState extends State<CashBoxPage> {
       appBar: AppBar(title: const Text('الخزنة')),
       body: Column(
         children: [
+          DateRangeFilter(
+            range: _range,
+            onChanged: (range) => setState(() => _range = range),
+          ),
           Wrap(
             spacing: 10,
             children: [
               for (final source in [
                 null,
                 for (final source in Source.values) source.label,
-                ApiService.expensesLabel,
+                DataService.expensesLabel,
               ])
                 FilterChip(
                   label: Text(source ?? 'الكل'),

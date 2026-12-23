@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../services/api_service.dart';
+import '../services/data_service.dart';
 import '../utils/dues.dart';
 import '../utils/format.dart';
 import '../widgets/dialogs.dart';
+import 'account/account_page.dart';
 import 'people/source.dart';
 
 /// Who owes us, and whom we owe.
@@ -20,14 +21,30 @@ class _DuesPageState extends State<DuesPage> {
   @override
   void initState() {
     super.initState();
-    guard(context, () async {
+    _load();
+  }
+
+  Future<void> _load() => guard(context, () async {
       final dues = calculateDues(
-        await ApiService.getWorks(),
-        await ApiService.getPayments(),
+        await DataService.getWorks(),
+        await DataService.getPayments(),
         companySource: Source.companies.label,
       );
       if (mounted) setState(() => _dues = dues);
     });
+
+  Future<void> _openAccount(Due due) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AccountPage(
+          name: due.name,
+          source: Source.values.firstWhere((s) => s.label == due.source),
+        ),
+      ),
+    );
+    // A payment may have been recorded there.
+    if (mounted) await _load();
   }
 
   Widget _list({required bool owedToUs}) {
@@ -46,6 +63,7 @@ class _DuesPageState extends State<DuesPage> {
           Card(
             child: ListTile(
               title: Text(due.name),
+              onTap: () => _openAccount(due),
               subtitle: Text(due.source),
               trailing: Text(
                 formatNumber(due.amount),

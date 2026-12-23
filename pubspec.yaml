@@ -1,26 +1,25 @@
 name: eyad_engineer
-description: "A new Flutter project."
+description: "Accounting app for Eyad Engineer contracting."
 
 publish_to: "none"
 
 version: 1.0.0+1
 
 environment:
-  sdk: ">=3.0.0 <4.0.0"
+  sdk: ">=3.10.0 <4.0.0"
 
 dependencies:
   flutter:
     sdk: flutter
 
-  cupertino_icons: ^1.0.8
+  flutter_localizations:
+    sdk: flutter
+
   path_provider: ^2.1.5
-  open_filex: ^4.7.0
-  permission_handler: ^11.3.1  
-  shared_preferences: ^2.2.3
-  sqflite_common_ffi: ^2.3.4
+  # 2.4 is the first version that builds SQLite through hooks (encryption).
+  sqflite_common_ffi: ^2.4.0
   flutter_secure_storage: ^9.2.4
   crypto: ^3.0.6
-
   pdf: ^3.11.0
   printing: ^5.13.4
 

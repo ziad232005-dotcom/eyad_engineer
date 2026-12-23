@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../security/permissions.dart';
-import '../services/api_service.dart';
+import '../services/data_service.dart';
 import '../utils/format.dart';
 import '../widgets/dialogs.dart';
 import 'people/source.dart';
@@ -27,10 +27,10 @@ class _ProjectsPageState extends State<ProjectsPage> {
   }
 
   Future<void> _load() => guard(context, () async {
-        final projects = await ApiService.getProjects();
-        final works = await ApiService.getWorks();
-        final payments = await ApiService.getPayments();
-        final expenses = await ApiService.getExpenses();
+        final projects = await DataService.getProjects();
+        final works = await DataService.getWorks();
+        final payments = await DataService.getPayments();
+        final expenses = await DataService.getExpenses();
         if (mounted) {
           setState(() {
             _projects = projects;
@@ -51,7 +51,22 @@ class _ProjectsPageState extends State<ProjectsPage> {
     if (name.isEmpty || !mounted) return;
 
     await guard(context, () async {
-      await ApiService.addProject(name);
+      await DataService.addProject(name);
+      await _load();
+    });
+  }
+
+  Future<void> _rename(Map<String, Object?> project) async {
+    final values = await showFormDialog(
+      context,
+      title: 'تعديل اسم المشروع',
+      fields: [FormFieldSpec('الاسم', initial: project['name'] as String)],
+    );
+    final name = values?.first.trim() ?? '';
+    if (name.isEmpty || !mounted) return;
+
+    await guard(context, () async {
+      await DataService.renameProject(project['id'] as int, name);
       await _load();
     });
   }
@@ -60,7 +75,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
     if (!await confirmDelete(context) || !mounted) return;
 
     await guard(context, () async {
-      await ApiService.deleteProject(id);
+      await DataService.deleteProject(id);
       await _load();
     });
   }
@@ -95,12 +110,21 @@ class _ProjectsPageState extends State<ProjectsPage> {
           Icons.apartment,
           color: profit >= 0 ? Colors.green : Colors.red,
         ),
-        trailing: Session.can(Permission.deleteRecords)
-            ? IconButton(
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (Session.can(Permission.editRecords))
+              IconButton(
+                icon: const Icon(Icons.edit),
+                onPressed: () => _rename(project),
+              ),
+            if (Session.can(Permission.deleteRecords))
+              IconButton(
                 icon: const Icon(Icons.delete, color: Colors.red),
                 onPressed: () => _delete(id as int),
-              )
-            : null,
+              ),
+          ],
+        ),
       ),
     );
   }
