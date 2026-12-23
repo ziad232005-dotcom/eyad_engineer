@@ -26,6 +26,29 @@ ThemeData buildAppTheme() {
         foregroundColor: Colors.white,
       ),
     ),
+    cardTheme: CardThemeData(
+      color: AppColors.surface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Colors.white12),
+      ),
+    ),
+    dataTableTheme: DataTableThemeData(
+      headingRowColor: WidgetStatePropertyAll(
+        AppColors.gold.withValues(alpha: 0.18),
+      ),
+      headingTextStyle: const TextStyle(
+        fontFamily: 'Cairo',
+        fontWeight: FontWeight.bold,
+        color: Colors.white,
+      ),
+    ),
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    tabBarTheme: const TabBarThemeData(
+      indicatorColor: AppColors.gold,
+      labelColor: AppColors.gold,
+    ),
     dialogTheme: const DialogThemeData(backgroundColor: AppColors.surface),
   );
 }

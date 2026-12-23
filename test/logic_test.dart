@@ -1,5 +1,6 @@
 import 'package:eyad_engineer/security/password_hasher.dart';
 import 'package:eyad_engineer/security/permissions.dart';
+import 'package:eyad_engineer/utils/dashboard_stats.dart';
 import 'package:eyad_engineer/utils/date_range.dart';
 import 'package:eyad_engineer/utils/dues.dart';
 import 'package:eyad_engineer/utils/parse_number.dart';
@@ -42,6 +43,31 @@ void main() {
     expect(isInRange('2026-12-23', day, day), true);
     expect(isInRange('2026-12-24', day, day), false);
     expect(isInRange('2026-12-24', null, null), true);
+  });
+
+  test('home page totals', () {
+    final works = [
+      {'name': 'worker', 'source': 'w', 'total': 50.0, 'date': '2026-12-01'},
+      {'name': 'worker', 'source': 'w', 'total': 10.0, 'date': '2026-12-02'},
+      {'name': 'old', 'source': 'w', 'total': 5.0, 'date': '2026-11-02'},
+      {'name': 'company', 'source': 'c', 'total': 200.0, 'date': '2026-12-03'},
+    ];
+    final stats = MoneyStats.from(
+      works: works,
+      payments: [
+        {'name': 'company', 'source': 'c', 'amount': 100.0},
+        {'name': 'worker', 'source': 'w', 'amount': 20.0},
+      ],
+      expenses: [
+        {'amount': 30.0},
+      ],
+      companySource: 'c',
+    );
+
+    expect(stats.cashBalance, 50);
+    expect(stats.weOwe, 45);
+    expect(stats.owedToUs, 100);
+    expect(activePeople(works, source: 'w', month: DateTime(2026, 12)), 1);
   });
 
   test('dues follow who owes whom', () {
