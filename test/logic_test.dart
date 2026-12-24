@@ -5,6 +5,7 @@ import 'package:eyad_engineer/utils/date_range.dart';
 import 'package:eyad_engineer/utils/dues.dart';
 import 'package:eyad_engineer/utils/monthly_totals.dart';
 import 'package:eyad_engineer/utils/parse_number.dart';
+import 'package:eyad_engineer/utils/payroll.dart';
 import 'package:eyad_engineer/utils/stock.dart';
 import 'package:eyad_engineer/utils/whatsapp_number.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -104,6 +105,29 @@ void main() {
     expect(months.last.received, 100);
     expect(months.last.spent, 5);
     expect(months[4].spent, 40);
+  });
+
+  test('payroll lists only who is still owed, with a grand total', () {
+    final lines = buildPayroll(
+      works: [
+        {'name': 'b', 'source': 'w', 'total': 100.0},
+        {'name': 'paid', 'source': 'w', 'total': 50.0},
+        {'name': 'company', 'source': 'c', 'total': 900.0},
+      ],
+      openings: [
+        {'name': 'a', 'source': 's', 'total': 20.0},
+      ],
+      payments: [
+        {'name': 'b', 'source': 'w', 'amount': 30.0},
+        {'name': 'paid', 'source': 'w', 'amount': 50.0},
+      ],
+      sources: ['w', 's'],
+    );
+
+    expect(lines.length, 2);
+    expect(lines.first.name, 'b');
+    expect(lines.first.remaining, 70);
+    expect(payrollRows(lines).last[2], '90');
   });
 
   test('dues follow who owes whom', () {

@@ -9,6 +9,7 @@ import '../../widgets/dialogs.dart';
 import '../admin/admin_page.dart';
 import '../attendance_page.dart';
 import '../materials_page.dart';
+import '../payroll/payroll_page.dart';
 import '../auth/login_page.dart';
 import '../cash/cash_box_page.dart';
 import '../dues_page.dart';
@@ -142,6 +143,12 @@ class _HomePageState extends State<HomePage> {
                       const PeoplePage(source: Source.companies),
                     ),
                   if (Session.can(Permission.viewFinance)) ...[
+                    _card(
+                      'كشف المستحقات',
+                      Icons.table_chart,
+                      Colors.lightBlue,
+                      const PayrollPage(),
+                    ),
                     _card(
                       'المشاريع',
                       Icons.apartment,

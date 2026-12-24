@@ -1,0 +1,64 @@
+import 'format.dart';
+
+/// What one worker or supplier is still owed.
+class PayrollLine {
+  const PayrollLine(this.name, this.source, this.total, this.paid);
+
+  final String name;
+  final String source;
+  final double total;
+  final double paid;
+
+  double get remaining => total - paid;
+}
+
+/// Everyone of [sources] with money still owed to them, ordered by section and
+/// then name. [openings] are old balances from before the app.
+List<PayrollLine> buildPayroll({
+  required List<Map<String, Object?>> works,
+  required List<Map<String, Object?>> openings,
+  required List<Map<String, Object?>> payments,
+  required List<String> sources,
+}) {
+  (String, String) keyOf(Map<String, Object?> row) =>
+      (row['source'] as String, row['name'] as String);
+
+  final totals = <(String, String), double>{};
+  final paid = <(String, String), double>{};
+
+  for (final row in [...openings, ...works]) {
+    totals[keyOf(row)] = (totals[keyOf(row)] ?? 0) + (row['total'] as num);
+  }
+  for (final row in payments) {
+    paid[keyOf(row)] = (paid[keyOf(row)] ?? 0) + (row['amount'] as num);
+  }
+
+  final lines = [
+    for (final MapEntry(key: key, value: total) in totals.entries)
+      if (sources.contains(key.$1))
+        PayrollLine(key.$2, key.$1, total, paid[key] ?? 0),
+  ];
+  // Ignores rounding leftovers smaller than a piastre.
+  lines.removeWhere((line) => line.remaining < 0.005);
+
+  return lines..sort((a, b) {
+    final bySource = sources
+        .indexOf(a.source)
+        .compareTo(sources.indexOf(b.source));
+    return bySource != 0 ? bySource : a.name.compareTo(b.name);
+  });
+}
+
+/// The table rows as text, ending with the grand total. The amount is what is
+/// still owed, and the last column is left empty to be written by hand.
+List<List<String>> payrollRows(List<PayrollLine> lines) {
+  final grandTotal = lines.fold(0.0, (sum, line) => sum + line.remaining);
+
+  return [
+    for (final line in lines)
+      [line.name, line.source, formatNumber(line.remaining), ''],
+    ['الإجمالي الكلي', '', formatNumber(grandTotal), ''],
+  ];
+}
+
+const payrollHeaders = ['الاسم', 'النوع', 'الإجمالي', ''];
