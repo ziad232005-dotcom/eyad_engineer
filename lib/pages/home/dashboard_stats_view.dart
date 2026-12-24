@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../security/permissions.dart';
 import '../../services/data_service.dart';
 import '../../utils/dashboard_stats.dart';
+import '../../utils/dues.dart';
 import '../../utils/format.dart';
 import '../../widgets/card_grid.dart';
 import '../../widgets/dialogs.dart';
@@ -63,9 +64,28 @@ class _DashboardStatsViewState extends State<DashboardStatsView> {
         _count('المشاريع', projects.length, Icons.apartment, Colors.teal),
       );
 
+      final accounts = await DataService.getAccounts();
+      final payments = await DataService.getPayments();
+      final due = calculateDues(
+        [...works, ...accounts],
+        payments,
+        companySource: Source.companies.label,
+      );
+      final dueNow = accounts.where(
+        (account) =>
+            isDue(account['due_date'] as String, today()) &&
+            due.any(
+              (d) => d.name == account['name'] && d.source == account['source'],
+            ),
+      );
+      people.add(
+        _count('مواعيد مستحقة', dueNow.length, Icons.alarm, Colors.amber),
+      );
+
       final stats = MoneyStats.from(
         works: works,
-        payments: await DataService.getPayments(),
+        openings: accounts,
+        payments: payments,
         expenses: await DataService.getExpenses(),
         companySource: Source.companies.label,
       );

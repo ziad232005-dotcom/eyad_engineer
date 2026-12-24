@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../pages/auth/login_page.dart';
 import '../security/permissions.dart';
 import '../services/auth_service.dart';
+import '../services/backup_service.dart';
 
 /// Signs the user out after a period without mouse, touch or keyboard input.
 class IdleLock extends StatefulWidget {
@@ -47,9 +48,10 @@ class _IdleLockState extends State<IdleLock> {
     _timer = Timer(_timeout, _lock);
   }
 
-  void _lock() {
+  Future<void> _lock() async {
     if (Session.current == null) return;
 
+    await BackupService.runAutomatic();
     AuthService.signOut();
     widget.navigator.currentState?.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginPage()),

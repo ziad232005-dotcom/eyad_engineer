@@ -21,6 +21,7 @@ class AdminPage extends StatefulWidget {
 class _AdminPageState extends State<AdminPage> {
   List<AppUser> _users = [];
   List<Map<String, Object?>> _log = [];
+  bool _automatic = false;
 
   @override
   void initState() {
@@ -31,10 +32,12 @@ class _AdminPageState extends State<AdminPage> {
   Future<void> _load() => guard(context, () async {
     final users = await AuthService.users();
     final log = await AuditLog.latest();
+    final automatic = await BackupService.isAutomatic();
     if (mounted) {
       setState(() {
         _users = users;
         _log = log;
+        _automatic = automatic;
       });
     }
   });
@@ -90,6 +93,25 @@ class _AdminPageState extends State<AdminPage> {
     await guard(context, () async {
       final path = await BackupService.create(values.first);
       if (mounted) showMessage(context, 'اتحفظت في $path');
+      await _load();
+    });
+  }
+
+  Future<void> _setAutomatic(bool enabled) async {
+    String? password;
+    if (enabled) {
+      final values = await showFormDialog(
+        context,
+        title: 'النسخ التلقائي',
+        fields: const [FormFieldSpec('كلمة مرور للنسخ', obscure: true)],
+      );
+      if (values == null || !mounted) return;
+      password = values.first;
+    }
+
+    await guard(context, () async {
+      await BackupService.setAutomatic(password);
+      await BackupService.runAutomatic();
       await _load();
     });
   }
@@ -165,6 +187,14 @@ class _AdminPageState extends State<AdminPage> {
             ),
           ),
         const SizedBox(height: 20),
+        SwitchListTile(
+          title: const Text('نسخة احتياطية تلقائية'),
+          subtitle: const Text(
+            'بعد تسجيل الدخول وعند الخروج والقفل، وبيفضل آخر 10 نسخ',
+          ),
+          value: _automatic,
+          onChanged: _setAutomatic,
+        ),
         OutlinedButton(
           onPressed: _backup,
           child: const Text('عمل نسخة احتياطية'),

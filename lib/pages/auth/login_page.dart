@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/auth_service.dart';
+import '../../services/backup_service.dart';
 import '../home/home_page.dart';
 
 /// Sign-in screen. On first run it creates the manager account instead.
@@ -58,6 +59,7 @@ class _LoginPageState extends State<LoginPage> {
         await AuthService.createFirstManager(_username.text, _password.text);
       }
       await AuthService.signIn(_username.text, _password.text);
+      await BackupService.runAutomatic();
 
       if (!mounted) return;
       Navigator.pushReplacement(

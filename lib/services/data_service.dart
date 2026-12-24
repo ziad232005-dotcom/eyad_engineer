@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../security/permissions.dart';
+import '../utils/stock.dart';
 import 'audit_log.dart';
 import 'database.dart';
 
@@ -18,6 +21,11 @@ class DataError implements Exception {
 /// so hiding a button is never the only protection.
 class DataService {
   static const _companies = 'شركات';
+
+  /// Description of a work row created by taking attendance.
+  static const dailyWageLabel = 'يومية';
+
+  static const _maxImageBytes = 5 * 1024 * 1024;
 
   /// How general expenses appear in the cash box.
   static const expensesLabel = 'مصروفات';
@@ -100,8 +108,51 @@ class DataService {
     return _update('payments', id, Map<String, Object?>.from(data));
   }
 
-  static Future<List<Map<String, Object?>>> getPayments() =>
-      _getRecords('payments', Permission.recordPayments);
+  static Future<List<Map<String, Object?>>> getPayments() async {
+    final payments = await _getRecords('payments', Permission.recordPayments);
+
+    final db = await AppDatabase.instance;
+    final attached = {
+      for (final row in await db.query('attachments', columns: ['payment_id']))
+        row['payment_id'],
+    };
+    return [
+      for (final payment in payments)
+        {...payment, 'proof': attached.contains(payment['id']) ? 'موجودة' : ''},
+    ];
+  }
+
+  // Transfer pictures, kept inside the encrypted database.
+
+  static Future<Uint8List?> getAttachment(int paymentId) async {
+    Session.require(Permission.recordPayments);
+
+    final db = await AppDatabase.instance;
+    final rows = await db.query(
+      'attachments',
+      where: 'payment_id = ?',
+      whereArgs: [paymentId],
+    );
+    return rows.isEmpty ? null : rows.first['image'] as Uint8List;
+  }
+
+  /// Replacing an existing picture needs the right to edit records.
+  static Future<void> saveAttachment(int paymentId, Uint8List image) async {
+    Session.require(Permission.recordPayments);
+    if (image.length > _maxImageBytes) {
+      throw const DataError('الصورة أكبر من 5 ميجا');
+    }
+    if (await getAttachment(paymentId) != null) {
+      Session.require(Permission.editRecords);
+    }
+
+    final db = await AppDatabase.instance;
+    await db.insert('attachments', {
+      'payment_id': paymentId,
+      'image': image,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await AuditLog.write(db, 'إرفاق صورة تحويل', 'payments #$paymentId');
+  }
 
   static Future<List<Map<String, dynamic>>> getCash() async {
     Session.require(Permission.viewFinance);
@@ -179,7 +230,7 @@ class DataService {
     Session.require(Permission.deleteRecords);
 
     final db = await AppDatabase.instance;
-    for (final table in ['works', 'payments', 'expenses']) {
+    for (final table in ['works', 'payments', 'expenses', 'materials']) {
       final linked = await db.query(
         table,
         where: 'project_id = ?',
@@ -194,19 +245,19 @@ class DataService {
     return _delete('projects', id);
   }
 
-  static Future<void> renameProject(int id, String name) async {
+  static Future<void> updateProject(
+    int id, {
+    required String name,
+    required double budget,
+  }) async {
     Session.require(Permission.editRecords);
 
     final db = await AppDatabase.instance;
     await db.transaction((txn) async {
       await _requireFreeName(txn, 'projects', name, id);
-      await txn.update(
-        'projects',
-        {'name': name},
-        where: 'id = ?',
-        whereArgs: [id],
-      );
-      await AuditLog.write(txn, 'تعديل اسم', 'projects #$id -> $name');
+      final changes = {'name': name, 'budget': budget};
+      await txn.update('projects', changes, where: 'id = ?', whereArgs: [id]);
+      await AuditLog.write(txn, 'تعديل مشروع', '#$id $changes');
     });
   }
 
@@ -270,21 +321,15 @@ class DataService {
     return rows.isEmpty ? null : rows.first;
   }
 
-  /// Changing where money is sent is sensitive, so old and new are logged.
-  static Future<void> updateContact(
+  /// Contact, transfer, opening balance, due date and daily wage. Changing
+  /// where money is sent is sensitive, so old and new values are logged.
+  static Future<void> updateAccount(
     String source,
-    int id, {
-    required String phone,
-    required String transferMethod,
-    required String transferNumber,
-  }) async {
+    int id,
+    Map<String, Object?> changes,
+  ) async {
     _requireSource(source, Permission.manageLists);
     final table = _personTable(source);
-    final changes = {
-      'phone': phone,
-      'transfer_method': transferMethod,
-      'transfer_number': transferNumber,
-    };
 
     final db = await AppDatabase.instance;
     await db.transaction((txn) async {
@@ -294,10 +339,125 @@ class DataService {
       await txn.update(table, changes, where: 'id = ?', whereArgs: [id]);
       await AuditLog.write(
         txn,
-        'تعديل بيانات التواصل',
+        'تعديل بيانات الحساب',
         '$table #$id ${before.first} -> $changes',
       );
     });
+  }
+
+  /// One row per person with the opening balance as `total`, plus `due_date`.
+  static Future<List<Map<String, Object?>>> getAccounts() async {
+    Session.require(Permission.recordPayments);
+
+    final db = await AppDatabase.instance;
+    final tables = {
+      'workers': 'عمال',
+      'suppliers': 'موردين',
+      if (Session.can(Permission.viewCompanies)) 'companies': _companies,
+    };
+    return [
+      for (final MapEntry(key: table, value: source) in tables.entries)
+        for (final person in await db.query(table))
+          {
+            'name': person['name'],
+            'source': source,
+            'total': person['opening_balance'],
+            'due_date': person['due_date'],
+          },
+    ];
+  }
+
+  // Attendance
+
+  /// Workers already recorded as present on [date].
+  static Future<Set<String>> getPresent(String date) async {
+    Session.require(Permission.recordWork);
+
+    final db = await AppDatabase.instance;
+    final rows = await db.query(
+      'works',
+      where: 'source = ? AND date = ? AND description = ?',
+      whereArgs: ['عمال', date, dailyWageLabel],
+    );
+    return {for (final row in rows) row['name'] as String};
+  }
+
+  /// Adds one day of work for each worker not yet recorded on [date].
+  /// Returns the workers skipped because they have no daily wage.
+  static Future<List<String>> recordAttendance(
+    String date,
+    Iterable<String> names,
+    int? projectId,
+  ) async {
+    Session.require(Permission.recordWork);
+    final present = await getPresent(date);
+
+    final db = await AppDatabase.instance;
+    final withoutWage = <String>[];
+    await db.transaction((txn) async {
+      for (final name in names) {
+        if (present.contains(name)) continue;
+
+        final rows = await txn.query(
+          'workers',
+          where: 'name = ?',
+          whereArgs: [name],
+        );
+        final wage = rows.isEmpty ? 0 : rows.first['daily_wage'] as num;
+        if (wage <= 0) {
+          withoutWage.add(name);
+          continue;
+        }
+
+        await txn.insert('works', {
+          'date': date,
+          'description': dailyWageLabel,
+          'qty': 1,
+          'price': wage,
+          'total': wage,
+          'name': name,
+          'source': 'عمال',
+          'project_id': projectId,
+        });
+        await AuditLog.write(txn, 'تسجيل حضور', '$name $date');
+      }
+    });
+    return withoutWage;
+  }
+
+  // Materials
+
+  static Future<List<Map<String, Object?>>> getMaterials() =>
+      _getAll('materials', Permission.recordWork);
+
+  static Future<void> addMaterial(Map<String, Object?> movement) async {
+    Session.require(Permission.recordWork);
+
+    final db = await AppDatabase.instance;
+    await db.transaction((txn) async {
+      final rows = await txn.query('materials');
+      _requireStock([...rows, movement]);
+      await txn.insert('materials', movement);
+      await AuditLog.write(txn, 'حركة مخزن', '$movement');
+    });
+  }
+
+  static Future<void> deleteMaterial(int id) async {
+    Session.require(Permission.deleteRecords);
+
+    final db = await AppDatabase.instance;
+    final rows = await db.query('materials');
+    _requireStock([
+      for (final row in rows)
+        if (row['id'] != id) row,
+    ]);
+    await _delete('materials', id);
+  }
+
+  static void _requireStock(List<Map<String, Object?>> movements) {
+    if (stockBalances(movements).any((stock) => stock.qty < -0.0001)) {
+      throw const DataError('الكمية في المخزن مش كفاية');
+    }
   }
 
   // Helpers
@@ -351,6 +511,10 @@ class DataService {
     final rows = await db.query(table, where: 'id = ?', whereArgs: [id]);
     if (rows.isEmpty) return false;
 
+    if (rows.first['opening_balance'] != 0) {
+      throw const DataError('فيه رصيد افتتاحي على الاسم ده، صفره الأول');
+    }
+
     for (final records in ['works', 'payments']) {
       final linked = await db.query(
         records,
@@ -389,8 +553,16 @@ class DataService {
     final rows = await db.query(table, orderBy: 'id');
     if (Session.can(Permission.recordPayments)) return rows;
 
-    // Phone and transfer numbers are hidden from restricted roles.
-    const private = {'phone', 'transfer_method', 'transfer_number'};
+    // Contact and money details are hidden from restricted roles.
+    const private = {
+      'phone',
+      'transfer_method',
+      'transfer_number',
+      'opening_balance',
+      'due_date',
+      'daily_wage',
+      'budget',
+    };
     return [
       for (final row in rows)
         {...row}..removeWhere((column, _) => private.contains(column)),
@@ -450,6 +622,13 @@ class DataService {
       if (before.isEmpty) return false;
 
       await txn.delete(table, where: 'id = ?', whereArgs: [id]);
+      if (table == 'payments') {
+        await txn.delete(
+          'attachments',
+          where: 'payment_id = ?',
+          whereArgs: [id],
+        );
+      }
       await AuditLog.write(txn, 'حذف', '$table #$id ${before.first}');
       return true;
     });

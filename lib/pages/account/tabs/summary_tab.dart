@@ -4,10 +4,16 @@ import '../../../utils/format.dart';
 import '../../../widgets/amount_card.dart';
 
 class SummaryTab extends StatelessWidget {
-  const SummaryTab({super.key, required this.works, required this.payments});
+  const SummaryTab({
+    super.key,
+    required this.works,
+    required this.payments,
+    this.openingBalance = 0,
+  });
 
   final List<Map<String, Object?>> works;
   final List<Map<String, Object?>> payments;
+  final double openingBalance;
 
   @override
   Widget build(BuildContext context) {
@@ -19,8 +25,13 @@ class SummaryTab extends StatelessWidget {
       children: [
         AmountCard('إجمالي الكميات', sumOf(works, 'qty'), color: Colors.orange),
         AmountCard('إجمالي الحساب', totalWork, color: Colors.blue),
+        if (openingBalance != 0) AmountCard('رصيد افتتاحي', openingBalance),
         AmountCard('المدفوع', totalPaid, color: Colors.green),
-        AmountCard('المتبقي', totalWork - totalPaid, color: Colors.red),
+        AmountCard(
+          'المتبقي',
+          openingBalance + totalWork - totalPaid,
+          color: Colors.red,
+        ),
       ],
     );
   }

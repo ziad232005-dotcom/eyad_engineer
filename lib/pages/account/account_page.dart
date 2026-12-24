@@ -12,6 +12,9 @@ import '../../utils/whatsapp_number.dart';
 import '../../widgets/dialogs.dart';
 import '../people/source.dart';
 import 'contact_card.dart';
+import 'edit_account_dialog.dart';
+import 'payment_actions.dart';
+import 'pdf_common.dart';
 import 'statement_pdf.dart';
 import 'tabs/payments_tab.dart';
 import 'tabs/summary_tab.dart';
@@ -162,16 +165,20 @@ class _AccountPageState extends State<AccountPage> {
     });
   }
 
+  double get _openingBalance =>
+      (_person?['opening_balance'] as num?)?.toDouble() ?? 0;
+
   Future<Uint8List> _statement() => buildStatement(
     name: widget.name,
     source: widget.source.label,
     works: _works,
     payments: _payments,
     transferDetails: transferDetails(_person),
+    openingBalance: _openingBalance,
   );
 
   Future<void> _print() =>
-      guard(context, () async => printStatement(await _statement()));
+      guard(context, () async => printPdf(await _statement()));
 
   Future<void> _sendWhatsApp() => guard(context, () async {
     final number = whatsAppNumber('${_person?['phone'] ?? ''}');
@@ -179,7 +186,8 @@ class _AccountPageState extends State<AccountPage> {
       throw const DataError('سجل رقم موبايل صحيح الأول');
     }
 
-    final remaining = sumOf(_works, 'total') - sumOf(_payments, 'amount');
+    final remaining =
+        _openingBalance + sumOf(_works, 'total') - sumOf(_payments, 'amount');
     await WhatsAppService.send(
       number: number,
       message:
@@ -193,45 +201,14 @@ class _AccountPageState extends State<AccountPage> {
     }
   });
 
-  Future<void> _editContact() async {
-    final person = _person!;
-    final values = await showFormDialog(
-      context,
-      title: 'بيانات التواصل والتحويل',
-      fields: [
-        FormFieldSpec('رقم الواتساب', initial: '${person['phone']}'),
-        FormFieldSpec.choice(
-          'طريقة التحويل',
-          choices: const {
-            '': 'غير محدد',
-            'إنستاباي': 'إنستاباي',
-            'محفظة إلكترونية': 'محفظة إلكترونية',
-          },
-          initial: '${person['transfer_method']}',
-        ),
-        FormFieldSpec(
-          'رقم أو عنوان التحويل',
-          initial: '${person['transfer_number']}',
-        ),
-      ],
-    );
-    if (values == null || !mounted) return;
+  Future<void> _editAccount() => guard(context, () async {
+    if (await editAccount(context, widget.source, _person!)) await _load();
+  });
 
-    await guard(context, () async {
-      final phone = values[0].trim();
-      if (phone.isNotEmpty && whatsAppNumber(phone) == null) {
-        throw const DataError('رقم الموبايل مش صحيح');
-      }
-
-      await DataService.updateContact(
-        widget.source.label,
-        person['id'] as int,
-        phone: phone,
-        transferMethod: values[1],
-        transferNumber: values[2].trim(),
-      );
+  Future<void> _attachPicture(Map<String, Object?> payment) async {
+    if (await handleTransferPicture(context, payment['id'] as int)) {
       await _load();
-    });
+    }
   }
 
   @override
@@ -271,7 +248,7 @@ class _AccountPageState extends State<AccountPage> {
               ContactCard(
                 person: _person!,
                 onEdit: Session.can(Permission.manageLists)
-                    ? _editContact
+                    ? _editAccount
                     : null,
               ),
             Expanded(
@@ -290,6 +267,14 @@ class _AccountPageState extends State<AccountPage> {
                     PaymentsTab(
                       payments: _payments,
                       onAdd: _savePayment,
+                      onReceipt: (row) => handleReceipt(
+                        context,
+                        name: widget.name,
+                        source: widget.source,
+                        person: _person,
+                        payment: row,
+                      ),
+                      onPicture: _attachPicture,
                       onEdit: _canEdit ? _savePayment : null,
                       onDelete: _canDelete
                           ? (row) => _delete(
@@ -298,7 +283,11 @@ class _AccountPageState extends State<AccountPage> {
                             )
                           : null,
                     ),
-                    SummaryTab(works: _works, payments: _payments),
+                    SummaryTab(
+                      works: _works,
+                      payments: _payments,
+                      openingBalance: _openingBalance,
+                    ),
                   ],
                 ],
               ),

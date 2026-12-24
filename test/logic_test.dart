@@ -3,7 +3,9 @@ import 'package:eyad_engineer/security/permissions.dart';
 import 'package:eyad_engineer/utils/dashboard_stats.dart';
 import 'package:eyad_engineer/utils/date_range.dart';
 import 'package:eyad_engineer/utils/dues.dart';
+import 'package:eyad_engineer/utils/monthly_totals.dart';
 import 'package:eyad_engineer/utils/parse_number.dart';
+import 'package:eyad_engineer/utils/stock.dart';
 import 'package:eyad_engineer/utils/whatsapp_number.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -68,6 +70,40 @@ void main() {
     expect(stats.weOwe, 45);
     expect(stats.owedToUs, 100);
     expect(activePeople(works, source: 'w', month: DateTime(2026, 12)), 1);
+  });
+
+  test('stock is incoming minus outgoing', () {
+    final stocks = stockBalances([
+      {'name': 'cement', 'unit': 't', 'qty': 10.0, 'incoming': 1},
+      {'name': 'cement', 'unit': 't', 'qty': 4.0, 'incoming': 0},
+    ]);
+
+    expect(stocks.first.qty, 6);
+  });
+
+  test('payment dates arrive', () {
+    expect(isDue('2026-12-23', '2026-12-24'), true);
+    expect(isDue('2026-12-25', '2026-12-24'), false);
+    expect(isDue('', '2026-12-24'), false);
+  });
+
+  test('monthly totals split income and spending', () {
+    final months = monthlyTotals(
+      payments: [
+        {'source': 'c', 'amount': 100.0, 'date': '2026-12-02'},
+        {'source': 'w', 'amount': 40.0, 'date': '2026-11-02'},
+      ],
+      expenses: [
+        {'amount': 5.0, 'date': '2026-12-03'},
+      ],
+      companySource: 'c',
+      now: DateTime(2026, 12, 24),
+    );
+
+    expect(months.length, 6);
+    expect(months.last.received, 100);
+    expect(months.last.spent, 5);
+    expect(months[4].spent, 40);
   });
 
   test('dues follow who owes whom', () {

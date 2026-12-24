@@ -2,7 +2,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Opens the encrypted local database and creates its tables on first run.
 class LocalDatabase {
-  static const _version = 3;
+  static const _version = 4;
 
   static const _now = "TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))";
   static const _today = "TEXT NOT NULL DEFAULT (date('now', 'localtime'))";
@@ -117,6 +117,36 @@ class LocalDatabase {
     'transfer_number',
   ];
 
+  // Added in version 4.
+  static const _version4Schema = [
+    'ALTER TABLE projects ADD COLUMN budget REAL NOT NULL DEFAULT 0',
+    'ALTER TABLE workers ADD COLUMN daily_wage REAL NOT NULL DEFAULT 0',
+    'ALTER TABLE workers ADD COLUMN opening_balance REAL NOT NULL DEFAULT 0',
+    'ALTER TABLE suppliers ADD COLUMN opening_balance REAL NOT NULL DEFAULT 0',
+    'ALTER TABLE companies ADD COLUMN opening_balance REAL NOT NULL DEFAULT 0',
+    "ALTER TABLE workers ADD COLUMN due_date TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE suppliers ADD COLUMN due_date TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE companies ADD COLUMN due_date TEXT NOT NULL DEFAULT ''",
+    '''
+    CREATE TABLE attachments (
+      payment_id INTEGER PRIMARY KEY,
+      image BLOB NOT NULL
+    )
+    ''',
+    '''
+    CREATE TABLE materials (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      date TEXT NOT NULL,
+      name TEXT NOT NULL,
+      unit TEXT NOT NULL,
+      qty REAL NOT NULL CHECK (qty > 0),
+      incoming INTEGER NOT NULL,
+      project_id INTEGER,
+      note TEXT NOT NULL DEFAULT ''
+    )
+    ''',
+  ];
+
   /// [hexKey] is the 256-bit encryption key as 64 hex characters.
   static Future<Database> open(String path, {required String hexKey}) {
     sqfliteFfiInit();
@@ -132,11 +162,13 @@ class LocalDatabase {
           }
           await _addProjects(db);
           await _addContacts(db);
+          await _upgradeToVersion4(db);
           await _insertDefaultCategories(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) await _addProjects(db);
           if (oldVersion < 3) await _addContacts(db);
+          if (oldVersion < 4) await _upgradeToVersion4(db);
         },
       ),
     );
@@ -166,6 +198,12 @@ class LocalDatabase {
           "ALTER TABLE $table ADD COLUMN $column TEXT NOT NULL DEFAULT ''",
         );
       }
+    }
+  }
+
+  static Future<void> _upgradeToVersion4(Database db) async {
+    for (final statement in _version4Schema) {
+      await db.execute(statement);
     }
   }
 

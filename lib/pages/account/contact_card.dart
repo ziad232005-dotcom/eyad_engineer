@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../utils/format.dart';
 import '../../widgets/dialogs.dart';
 
 /// How the transfer of one person reads, or empty when not recorded.
@@ -30,11 +31,22 @@ class ContactCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final phone = '${person['phone'] ?? ''}';
     final transfer = transferDetails(person);
+    final due = '${person['due_date'] ?? ''}';
+    final wage = (person['daily_wage'] as num?) ?? 0;
+    final extra = [
+      if (due.isNotEmpty) 'ميعاد الدفع: $due',
+      if (wage > 0) 'اليومية: ${formatNumber(wage)}',
+    ];
 
     return Card(
       child: ListTile(
         title: Text('الموبايل: ${phone.isEmpty ? 'مش متسجل' : phone}'),
-        subtitle: Text('التحويل: ${transfer.isEmpty ? 'مش متسجل' : transfer}'),
+        subtitle: Text(
+          [
+            'التحويل: ${transfer.isEmpty ? 'مش متسجل' : transfer}',
+            ...extra,
+          ].join('\n'),
+        ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../security/permissions.dart';
 import '../../services/auth_service.dart';
+import '../../services/backup_service.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/card_grid.dart';
 import '../../widgets/dialogs.dart';
 import '../admin/admin_page.dart';
+import '../attendance_page.dart';
+import '../materials_page.dart';
 import '../auth/login_page.dart';
 import '../cash/cash_box_page.dart';
 import '../dues_page.dart';
@@ -59,8 +62,10 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  void _signOut() {
+  Future<void> _signOut() async {
+    await BackupService.runAutomatic();
     AuthService.signOut();
+    if (!mounted) return;
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (_) => const LoginPage()),
@@ -116,6 +121,18 @@ class _HomePageState extends State<HomePage> {
                     Icons.store,
                     Colors.green,
                     const CategoriesPage(source: Source.suppliers),
+                  ),
+                  _card(
+                    'يومية العمال',
+                    Icons.how_to_reg,
+                    Colors.cyan,
+                    const AttendancePage(),
+                  ),
+                  _card(
+                    'مخزن الخامات',
+                    Icons.inventory,
+                    Colors.brown,
+                    const MaterialsPage(),
                   ),
                   if (Session.can(Permission.viewCompanies))
                     _card(

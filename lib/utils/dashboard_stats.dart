@@ -16,6 +16,7 @@ class MoneyStats {
     required List<Map<String, Object?>> payments,
     required List<Map<String, Object?>> expenses,
     required String companySource,
+    List<Map<String, Object?>> openings = const [],
   }) {
     bool isIncome(Map<String, Object?> row) => row['source'] == companySource;
 
@@ -27,7 +28,7 @@ class MoneyStats {
     var owedToUs = 0.0;
     var weOwe = 0.0;
     for (final due in calculateDues(
-      works,
+      [...works, ...openings],
       payments,
       companySource: companySource,
     )) {

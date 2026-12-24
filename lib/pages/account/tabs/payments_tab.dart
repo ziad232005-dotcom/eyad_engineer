@@ -9,12 +9,16 @@ class PaymentsTab extends StatelessWidget {
     required this.onAdd,
     this.onEdit,
     this.onDelete,
+    required this.onReceipt,
+    required this.onPicture,
   });
 
   final List<Map<String, Object?>> payments;
   final VoidCallback onAdd;
   final void Function(Map<String, Object?> row)? onEdit;
   final void Function(Map<String, Object?> row)? onDelete;
+  final void Function(Map<String, Object?> row) onReceipt;
+  final void Function(Map<String, Object?> row) onPicture;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +33,12 @@ class PaymentsTab extends StatelessWidget {
               'project': 'المشروع',
               'amount': 'المبلغ',
               'note': 'ملاحظات',
+              'proof': 'صورة التحويل',
             },
+            actions: [
+              RowAction(Icons.receipt, 'إيصال', onReceipt),
+              RowAction(Icons.image, 'صورة التحويل', onPicture),
+            ],
             rows: payments,
             onEdit: onEdit,
             onDelete: onDelete,

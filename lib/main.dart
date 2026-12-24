@@ -1,12 +1,23 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'pages/auth/login_page.dart';
+import 'security/permissions.dart';
+import 'services/backup_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/idle_lock.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Takes a backup when the window is closed, then lets the app exit.
+  AppLifecycleListener(
+    onExitRequested: () async {
+      if (Session.current != null) await BackupService.runAutomatic();
+      return AppExitResponse.exit;
+    },
+  );
   runApp(const MyApp());
 }
 

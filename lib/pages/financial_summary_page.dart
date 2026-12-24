@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../services/data_service.dart';
 import '../utils/date_range.dart';
 import '../utils/format.dart';
+import '../utils/monthly_totals.dart';
 import '../widgets/amount_card.dart';
 import '../widgets/date_range_filter.dart';
+import '../widgets/monthly_chart.dart';
 import '../widgets/dialogs.dart';
 import 'people/source.dart';
 
@@ -82,6 +84,14 @@ class _FinancialSummaryPageState extends State<FinancialSummaryPage> {
           DateRangeFilter(
             range: _range,
             onChanged: (range) => setState(() => _range = range),
+          ),
+          MonthlyChart(
+            months: monthlyTotals(
+              payments: _payments,
+              expenses: _expenses,
+              companySource: Source.companies.label,
+              now: DateTime.now(),
+            ),
           ),
           for (final source in Source.values) _section(source),
           AmountCard('المصروفات العامة', expenses),

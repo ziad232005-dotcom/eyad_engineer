@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -11,37 +12,101 @@ import 'database.dart';
 /// Backups are encrypted with a password chosen by the manager, so they can be
 /// restored on another computer.
 class BackupService {
+  static const _storage = FlutterSecureStorage();
+  static const _passwordKey = 'auto_backup_password';
+  static const _autoPrefix = 'auto-';
+  static const _keptAutoBackups = 10;
+
+  static bool _running = false;
+
   static Future<Directory> _folder() async {
     final documents = await getApplicationDocumentsDirectory();
     return Directory('${documents.path}${Platform.pathSeparator}EyadBackups')
         .create(recursive: true);
   }
 
+  /// Newest first.
   static Future<List<File>> backups() async {
     Session.require(Permission.manageUsers);
+    return _files();
+  }
 
+  static Future<String> create(String password) async {
+    Session.require(Permission.manageUsers);
+    _checkPassword(password);
+    return _write(password, '');
+  }
+
+  /// Turns automatic backups on with this password, or off when it is null.
+  static Future<void> setAutomatic(String? password) async {
+    Session.require(Permission.manageUsers);
+    if (password == null) {
+      await _storage.delete(key: _passwordKey);
+    } else {
+      _checkPassword(password);
+      await _storage.write(key: _passwordKey, value: password);
+    }
+    await AuditLog.write(
+      await AppDatabase.instance,
+      password == null ? 'إيقاف النسخ التلقائي' : 'تشغيل النسخ التلقائي',
+    );
+  }
+
+  static Future<bool> isAutomatic() async =>
+      await _storage.read(key: _passwordKey) != null;
+
+  /// Runs after sign-in and on closing. It only copies the data, so it needs no
+  /// permission. A failure is logged and never blocks the user.
+  static Future<void> runAutomatic() async {
+    if (_running) return;
+    _running = true;
+    try {
+      final password = await _storage.read(key: _passwordKey);
+      if (password == null) return;
+
+      await _write(password, _autoPrefix);
+
+      final automatic = (await _files())
+          .where((file) => file.uri.pathSegments.last.startsWith(_autoPrefix))
+          .toList();
+      for (final old in automatic.skip(_keptAutoBackups)) {
+        await old.delete();
+      }
+    } catch (error) {
+      await AuditLog.write(
+        await AppDatabase.instance,
+        'فشل النسخ التلقائي',
+        '$error',
+      );
+    } finally {
+      _running = false;
+    }
+  }
+
+  static Future<List<File>> _files() async {
     final files = (await _folder())
         .listSync()
         .whereType<File>()
         .where((file) => file.path.endsWith('.eyadbackup'))
         .toList();
-    files.sort((a, b) => b.path.compareTo(a.path));
+    files.sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
     return files;
   }
 
-  static Future<String> create(String password) async {
-    Session.require(Permission.manageUsers);
+  static void _checkPassword(String password) {
     if (password.length < AuthService.minPasswordLength) {
       throw const AuthError('كلمة مرور النسخة لازم 8 على الأقل');
     }
+  }
 
+  static Future<String> _write(String password, String prefix) async {
     final stamp = DateTime.now().toIso8601String().replaceAll(':', '-');
+    final separator = Platform.pathSeparator;
     final target =
-        '${(await _folder()).path}${Platform.pathSeparator}$stamp.eyadbackup';
+        '${(await _folder()).path}$separator$prefix$stamp.eyadbackup';
 
     final db = await AppDatabase.instance;
     await db.execute('VACUUM INTO ?', [target]);
-
     await _rekey(
       target,
       from: _deviceKey(await AppDatabase.key()),

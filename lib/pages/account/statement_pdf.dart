@@ -1,14 +1,10 @@
-import 'package:flutter/services.dart';
+import 'dart:typed_data';
+
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 
 import '../../utils/format.dart';
-
-/// Opens the print dialog for a statement built by [buildStatement].
-Future<void> printStatement(Uint8List statement) async {
-  await Printing.layoutPdf(onLayout: (format) async => statement);
-}
+import 'pdf_common.dart';
 
 /// The account statement of one worker, supplier or company as a PDF.
 Future<Uint8List> buildStatement({
@@ -17,14 +13,8 @@ Future<Uint8List> buildStatement({
   required List<Map<String, Object?>> works,
   required List<Map<String, Object?>> payments,
   String transferDetails = '',
+  double openingBalance = 0,
 }) async {
-  final font = pw.Font.ttf(
-    await rootBundle.load('assets/fonts/Cairo-Regular.ttf'),
-  );
-  final logo = pw.MemoryImage(
-    (await rootBundle.load('assets/logo.png')).buffer.asUint8List(),
-  );
-
   final total = sumOf(works, 'total');
   final paid = sumOf(payments, 'amount');
 
@@ -36,35 +26,14 @@ Future<Uint8List> buildStatement({
         headerDecoration: const pw.BoxDecoration(color: PdfColors.blueGrey100),
       );
 
-  pw.Widget signature(String title) => pw.Column(
-    children: [
-      pw.Text(title),
-      pw.SizedBox(height: 35),
-      pw.Text('................'),
-    ],
-  );
-
-  final document = pw.Document(
-    theme: pw.ThemeData.withFont(base: font, bold: font),
-  );
+  final header = await documentHeader('كشف حساب');
+  final document = await newDocument();
 
   document.addPage(
     pw.MultiPage(
       textDirection: pw.TextDirection.rtl,
       build: (context) => [
-        pw.Row(
-          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-          children: [
-            pw.Image(logo, width: 80, height: 80),
-            pw.Column(
-              children: [
-                pw.Text('كشف حساب', style: const pw.TextStyle(fontSize: 26)),
-                pw.Text('شركة إياد إنجنير للمقاولات والتوريدات'),
-              ],
-            ),
-            pw.SizedBox(width: 80),
-          ],
-        ),
+        header,
         pw.Divider(thickness: 2, color: PdfColors.amber700),
         pw.Text('الاسم : $name'),
         pw.Text('النوع : $source'),
@@ -101,7 +70,9 @@ Future<Uint8List> buildStatement({
         pw.SizedBox(height: 20),
         pw.Text('إجمالي الأعمال : ${formatNumber(total)}'),
         pw.Text('إجمالي المدفوع : ${formatNumber(paid)}'),
-        pw.Text('المتبقي : ${formatNumber(total - paid)}'),
+        if (openingBalance != 0)
+          pw.Text('رصيد افتتاحي : ${formatNumber(openingBalance)}'),
+        pw.Text('المتبقي : ${formatNumber(openingBalance + total - paid)}'),
         pw.SizedBox(height: 50),
         pw.Row(
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,

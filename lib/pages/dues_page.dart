@@ -17,6 +17,7 @@ class DuesPage extends StatefulWidget {
 
 class _DuesPageState extends State<DuesPage> {
   List<Due> _dues = [];
+  Map<(String, String), String> _dates = {};
 
   @override
   void initState() {
@@ -25,12 +26,22 @@ class _DuesPageState extends State<DuesPage> {
   }
 
   Future<void> _load() => guard(context, () async {
+    final accounts = await DataService.getAccounts();
     final dues = calculateDues(
-      await DataService.getWorks(),
+      [...await DataService.getWorks(), ...accounts],
       await DataService.getPayments(),
       companySource: Source.companies.label,
     );
-    if (mounted) setState(() => _dues = dues);
+    if (mounted) {
+      setState(() {
+        _dues = dues;
+        _dates = {
+          for (final account in accounts)
+            (account['name'] as String, account['source'] as String):
+                account['due_date'] as String,
+        };
+      });
+    }
   });
 
   Future<void> _openAccount(Due due) async {
@@ -47,6 +58,31 @@ class _DuesPageState extends State<DuesPage> {
     if (mounted) await _load();
   }
 
+  String _dateOf(Due due) => _dates[(due.name, due.source)] ?? '';
+
+  Widget _tile(Due due, Color color) {
+    final date = _dateOf(due);
+    final late = isDue(date, today());
+
+    return Card(
+      child: ListTile(
+        title: Text(due.name),
+        onTap: () => _openAccount(due),
+        leading: late ? const Icon(Icons.warning, color: Colors.amber) : null,
+        subtitle: Text(
+          [
+            due.source,
+            if (date.isNotEmpty) '${late ? 'مستحق من' : 'ميعاده'} $date',
+          ].join(' - '),
+        ),
+        trailing: Text(
+          formatNumber(due.amount),
+          style: TextStyle(color: color, fontSize: 18),
+        ),
+      ),
+    );
+  }
+
   Widget _list({required bool owedToUs}) {
     final dues = _dues.where((due) => due.owedToUs == owedToUs).toList();
     final total = dues.fold(0.0, (sum, due) => sum + due.amount);
@@ -59,18 +95,11 @@ class _DuesPageState extends State<DuesPage> {
           'الإجمالي: ${formatNumber(total)}',
           style: TextStyle(color: color, fontSize: 20),
         ),
+        // Arrived dates come first, the rest stay ordered by amount.
         for (final due in dues)
-          Card(
-            child: ListTile(
-              title: Text(due.name),
-              onTap: () => _openAccount(due),
-              subtitle: Text(due.source),
-              trailing: Text(
-                formatNumber(due.amount),
-                style: TextStyle(color: color, fontSize: 18),
-              ),
-            ),
-          ),
+          if (isDue(_dateOf(due), today())) _tile(due, color),
+        for (final due in dues)
+          if (!isDue(_dateOf(due), today())) _tile(due, color),
       ],
     );
   }

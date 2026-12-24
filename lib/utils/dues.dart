@@ -8,6 +8,10 @@ class Due {
   final bool owedToUs;
 }
 
+/// Whether a `yyyy-mm-dd` payment date has arrived. Empty means no date.
+bool isDue(String dueDate, String today) =>
+    dueDate.isNotEmpty && dueDate.compareTo(today) <= 0;
+
 /// Balances from work and payments, largest first.
 ///
 /// A company owes us for unpaid work, while we owe workers and suppliers.

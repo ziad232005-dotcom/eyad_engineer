@@ -26,13 +26,17 @@ Future<bool> confirmDelete(BuildContext context) async {
 class FormFieldSpec {
   const FormFieldSpec(this.label, {this.initial = '', this.obscure = false})
     : isDate = false,
+      clearable = false,
       choices = null;
 
   /// A date picker. The value is `yyyy-mm-dd`.
-  const FormFieldSpec.date(this.label, {required this.initial})
-    : isDate = true,
-      obscure = false,
-      choices = null;
+  const FormFieldSpec.date(
+    this.label, {
+    required this.initial,
+    this.clearable = false,
+  }) : isDate = true,
+       obscure = false,
+       choices = null;
 
   /// A drop-down. The value is the chosen key of [choices].
   const FormFieldSpec.choice(
@@ -40,12 +44,16 @@ class FormFieldSpec {
     required Map<String, String> this.choices,
     this.initial = '',
   }) : isDate = false,
+       clearable = false,
        obscure = false;
 
   final String label;
   final String initial;
   final bool obscure;
   final bool isDate;
+
+  /// Whether a date may be left empty again.
+  final bool clearable;
   final Map<String, String>? choices;
 }
 
@@ -127,7 +135,15 @@ class _FormDialogState extends State<_FormDialog> {
       readOnly: field.isDate,
       onTap: field.isDate ? () => _pickDate(controller) : null,
       onSubmitted: (_) => _submit(),
-      decoration: decoration,
+      decoration: field.clearable
+          ? decoration.copyWith(
+              suffixIcon: IconButton(
+                icon: const Icon(Icons.clear),
+                tooltip: 'مسح التاريخ',
+                onPressed: controller.clear,
+              ),
+            )
+          : decoration,
     );
   }
 
