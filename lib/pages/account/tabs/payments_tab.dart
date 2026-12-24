@@ -24,8 +24,16 @@ class PaymentsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const SizedBox(height: 8),
-        ElevatedButton(onPressed: onAdd, child: const Text('تسجيل دفعة')),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: ElevatedButton(
+              onPressed: onAdd,
+              child: const Text('تسجيل دفعة'),
+            ),
+          ),
+        ),
         Expanded(
           child: RecordsTable(
             columns: const {

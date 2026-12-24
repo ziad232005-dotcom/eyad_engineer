@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'panel.dart';
+
 /// An extra button shown on each row of a [RecordsTable].
 class RowAction {
   const RowAction(this.icon, this.tooltip, this.onPressed);
@@ -31,27 +33,39 @@ class RecordsTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasActions = onEdit != null || onDelete != null || actions.isNotEmpty;
 
-    return SingleChildScrollView(
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
-          columns: [
-            for (final heading in columns.values)
-              DataColumn(label: Text(heading)),
-            if (hasActions) const DataColumn(label: Text('التحكم')),
-          ],
-          rows: [
-            for (final row in rows)
-              DataRow(
-                cells: [
-                  for (final column in columns.keys)
-                    DataCell(Text('${row[column] ?? ''}')),
-                  if (hasActions) DataCell(_buttons(row)),
-                ],
-              ),
-          ],
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Panel(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            // At least as wide as the page, and wider when it has to be.
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: constraints.maxWidth - 2),
+              child: _table(hasActions),
+            ),
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _table(bool hasActions) {
+    return DataTable(
+      columns: [
+        for (final heading in columns.values) DataColumn(label: Text(heading)),
+        if (hasActions) const DataColumn(label: Text('التحكم')),
+      ],
+      rows: [
+        for (final row in rows)
+          DataRow(
+            cells: [
+              for (final column in columns.keys)
+                DataCell(Text('${row[column] ?? ''}')),
+              if (hasActions) DataCell(_buttons(row)),
+            ],
+          ),
+      ],
     );
   }
 

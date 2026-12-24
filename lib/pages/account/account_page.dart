@@ -11,7 +11,8 @@ import '../../utils/projects.dart';
 import '../../utils/whatsapp_number.dart';
 import '../../widgets/dialogs.dart';
 import '../people/source.dart';
-import 'contact_card.dart';
+import 'account_header.dart';
+import 'account_totals.dart';
 import 'edit_account_dialog.dart';
 import 'payment_actions.dart';
 import 'pdf_common.dart';
@@ -19,6 +20,7 @@ import 'statement_pdf.dart';
 import 'tabs/payments_tab.dart';
 import 'tabs/summary_tab.dart';
 import 'tabs/work_tab.dart';
+import 'transfer_details.dart';
 
 /// Work, payments and balance of one worker, supplier or company.
 class AccountPage extends StatefulWidget {
@@ -211,88 +213,86 @@ class _AccountPageState extends State<AccountPage> {
     }
   }
 
+  Widget _tabs() {
+    return TabBarView(
+      children: [
+        WorkTab(
+          works: _works,
+          onAdd: _saveWork,
+          onEdit: _canEdit ? _saveWork : null,
+          onDelete: _canDelete
+              ? (row) => _delete(DataService.deleteWork, row['id'] as int)
+              : null,
+        ),
+        if (_seesPayments) ...[
+          PaymentsTab(
+            payments: _payments,
+            onAdd: _savePayment,
+            onReceipt: (row) => handleReceipt(
+              context,
+              name: widget.name,
+              source: widget.source,
+              person: _person,
+              payment: row,
+            ),
+            onPicture: _attachPicture,
+            onEdit: _canEdit ? _savePayment : null,
+            onDelete: _canDelete
+                ? (row) => _delete(DataService.deletePayment, row['id'] as int)
+                : null,
+          ),
+          SummaryTab(
+            works: _works,
+            payments: _payments,
+            openingBalance: _openingBalance,
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: _seesPayments ? 3 : 1,
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(widget.name),
-          actions: [
-            if (_seesPayments)
-              IconButton(
-                icon: const Icon(Icons.send, color: Colors.green),
-                tooltip: 'إرسال الكشف على واتساب',
-                onPressed: _sendWhatsApp,
-              ),
-            if (_seesPayments)
-              IconButton(
-                icon: const Icon(Icons.print),
-                tooltip: 'طباعة كشف حساب',
-                onPressed: _print,
-              ),
-          ],
-          bottom: TabBar(
-            tabs: [
-              const Tab(text: 'الشغل'),
-              if (_seesPayments) ...const [
-                Tab(text: 'المدفوعات'),
-                Tab(text: 'الملخص'),
-              ],
-            ],
-          ),
-        ),
-        body: Column(
-          children: [
-            if (_person != null)
-              ContactCard(
-                person: _person!,
-                onEdit: Session.can(Permission.manageLists)
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(28, 20, 28, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 14,
+            children: [
+              AccountHeader(
+                name: widget.name,
+                source: widget.source,
+                person: _person,
+                onEdit: _person != null && Session.can(Permission.manageLists)
                     ? _editAccount
                     : null,
+                onSend: _seesPayments ? _sendWhatsApp : null,
+                onPrint: _seesPayments ? _print : null,
               ),
-            Expanded(
-              child: TabBarView(
-                children: [
-                  WorkTab(
-                    works: _works,
-                    onAdd: _saveWork,
-                    onEdit: _canEdit ? _saveWork : null,
-                    onDelete: _canDelete
-                        ? (row) =>
-                              _delete(DataService.deleteWork, row['id'] as int)
-                        : null,
-                  ),
-                  if (_seesPayments) ...[
-                    PaymentsTab(
-                      payments: _payments,
-                      onAdd: _savePayment,
-                      onReceipt: (row) => handleReceipt(
-                        context,
-                        name: widget.name,
-                        source: widget.source,
-                        person: _person,
-                        payment: row,
-                      ),
-                      onPicture: _attachPicture,
-                      onEdit: _canEdit ? _savePayment : null,
-                      onDelete: _canDelete
-                          ? (row) => _delete(
-                              DataService.deletePayment,
-                              row['id'] as int,
-                            )
-                          : null,
-                    ),
-                    SummaryTab(
-                      works: _works,
-                      payments: _payments,
-                      openingBalance: _openingBalance,
-                    ),
+              if (_seesPayments)
+                AccountTotals(
+                  source: widget.source,
+                  work: sumOf(_works, 'total'),
+                  paid: sumOf(_payments, 'amount'),
+                  openingBalance: _openingBalance,
+                ),
+              TabBar(
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                tabs: [
+                  const Tab(text: 'الشغل'),
+                  if (_seesPayments) ...const [
+                    Tab(text: 'المدفوعات'),
+                    Tab(text: 'الملخص'),
                   ],
                 ],
               ),
-            ),
-          ],
+              Expanded(child: _tabs()),
+            ],
+          ),
         ),
       ),
     );

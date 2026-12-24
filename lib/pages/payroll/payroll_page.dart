@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../services/data_service.dart';
+import '../../theme/app_colors.dart';
+import '../../utils/format.dart';
 import '../../utils/payroll.dart';
 import '../../widgets/dialogs.dart';
+import '../../widgets/page_header.dart';
+import '../../widgets/panel.dart';
+import '../../widgets/simple_table.dart';
+import '../account/account_link.dart';
 import '../account/pdf_common.dart';
 import '../people/source.dart';
 import 'payroll_pdf.dart';
@@ -21,72 +27,81 @@ class _PayrollPageState extends State<PayrollPage> {
   @override
   void initState() {
     super.initState();
-    guard(context, () async {
-      final lines = buildPayroll(
-        works: await DataService.getWorks(),
-        openings: await DataService.getAccounts(),
-        payments: await DataService.getPayments(),
-        sources: [Source.workers.label, Source.suppliers.label],
-      );
-      if (mounted) setState(() => _lines = lines);
-    });
+    _load();
   }
+
+  Future<void> _load() => guard(context, () async {
+    final lines = buildPayroll(
+      works: await DataService.getWorks(),
+      openings: await DataService.getAccounts(),
+      payments: await DataService.getPayments(),
+      sources: [Source.workers.label, Source.suppliers.label],
+    );
+    if (mounted) setState(() => _lines = lines);
+  });
 
   Future<void> _print() =>
       guard(context, () async => printPdf(await buildPayrollPdf(_lines)));
 
   Widget _table() {
-    final rows = payrollRows(_lines);
+    const bold = TextStyle(fontWeight: FontWeight.bold, fontSize: 18);
+    final total = _lines.fold(0.0, (sum, line) => sum + line.remaining);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(12),
-      child: Table(
-        border: TableBorder.all(color: Colors.white24),
-        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-        columnWidths: const {0: FlexColumnWidth(2.2), 3: FlexColumnWidth(2)},
-        children: [
-          _row(payrollHeaders, bold: true),
-          for (var i = 0; i < rows.length; i++)
-            _row(rows[i], bold: i == rows.length - 1),
+    return Panel(
+      child: SimpleTable(
+        headers: payrollHeaders,
+        columnLines: true,
+        columnWidths: const {3: FlexColumnWidth(1.6)},
+        rows: [
+          for (final line in _lines)
+            [
+              AccountLink(
+                name: line.name,
+                source: Source.fromLabel(line.source),
+                onClosed: _load,
+              ),
+              Text(line.source),
+              Text('${formatNumber(line.remaining)} ج.م'),
+              const SizedBox.shrink(),
+            ],
+        ],
+        total: [
+          const Text('الإجمالي الكلي', style: bold),
+          const SizedBox.shrink(),
+          Text(
+            '${formatNumber(total)} ج.م',
+            style: bold.copyWith(color: AppColors.goldLight),
+          ),
+          const SizedBox.shrink(),
         ],
       ),
-    );
-  }
-
-  TableRow _row(List<String> cells, {required bool bold}) {
-    return TableRow(
-      children: [
-        for (final cell in cells)
-          Padding(
-            padding: const EdgeInsets.all(10),
-            child: Text(
-              cell,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
-          ),
-      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('كشف المستحقات'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.print),
-            tooltip: 'طباعة',
-            onPressed: _lines.isEmpty ? null : _print,
+      body: ListView(
+        padding: const EdgeInsets.all(28),
+        children: [
+          PageHeader(
+            title: 'كشف المستحقات',
+            subtitle: 'العمال والموردين اللي ليهم فلوس',
+            actions: [
+              ElevatedButton.icon(
+                icon: const Icon(Icons.print),
+                label: const Text('طباعة'),
+                onPressed: _lines.isEmpty ? null : _print,
+              ),
+            ],
           ),
+          const SizedBox(height: 20),
+          if (_lines.isEmpty)
+            const Center(child: Text('مفيش حد ليه فلوس'))
+          else
+            _table(),
         ],
       ),
-      body: _lines.isEmpty
-          ? const Center(child: Text('مفيش حد ليه فلوس'))
-          : _table(),
     );
   }
 }

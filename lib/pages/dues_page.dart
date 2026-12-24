@@ -48,10 +48,8 @@ class _DuesPageState extends State<DuesPage> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => AccountPage(
-          name: due.name,
-          source: Source.values.firstWhere((s) => s.label == due.source),
-        ),
+        builder: (_) =>
+            AccountPage(name: due.name, source: Source.fromLabel(due.source)),
       ),
     );
     // A payment may have been recorded there.

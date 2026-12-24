@@ -143,8 +143,8 @@ class _AdminPageState extends State<AdminPage> {
 
     await BackupService.restore(File(values[0]), values[1]);
     if (!mounted) return;
-    Navigator.pushAndRemoveUntil(
-      context,
+    // The root navigator, so the sidebar closes as well.
+    Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginPage()),
       (route) => false,
     );

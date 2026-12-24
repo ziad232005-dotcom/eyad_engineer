@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../services/auth_service.dart';
 import '../../services/backup_service.dart';
-import '../home/home_page.dart';
+import '../../theme/app_colors.dart';
+import '../shell/app_shell.dart';
+import 'login_brand.dart';
 
 /// Sign-in screen. On first run it creates the manager account instead.
 class LoginPage extends StatefulWidget {
@@ -64,7 +66,7 @@ class _LoginPageState extends State<LoginPage> {
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const HomePage()),
+        MaterialPageRoute(builder: (_) => const AppShell()),
       );
     } catch (error) {
       if (mounted) {
@@ -93,58 +95,82 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
+  Widget _form(bool firstRun) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 380),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            firstRun ? 'إنشاء حساب المدير' : 'تسجيل الدخول',
+            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 20),
+          _field(_username, 'اسم المستخدم', Icons.person),
+          _field(_password, 'كلمة المرور', Icons.lock, obscure: true),
+          if (firstRun)
+            _field(
+              _confirmation,
+              'تأكيد كلمة المرور',
+              Icons.lock_outline,
+              obscure: true,
+            ),
+          if (_error.isNotEmpty)
+            Text(_error, style: const TextStyle(color: AppColors.negative)),
+          const SizedBox(height: 15),
+          SizedBox(
+            height: 50,
+            child: ElevatedButton(
+              onPressed: _busy || _firstRun == null ? null : _submit,
+              child: _busy
+                  ? const CircularProgressIndicator()
+                  : Text(firstRun ? 'إنشاء الحساب' : 'دخول'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final firstRun = _firstRun ?? false;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Eyad Engineer')),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(25),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Image.asset('assets/image.png', height: 200),
-                const SizedBox(height: 15),
-                const Text(
-                  'شركة إياد للمقاولات',
-                  style: TextStyle(fontSize: 24, color: Color(0xFFD6B25E)),
-                ),
-                const SizedBox(height: 25),
-                if (firstRun)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 15),
-                    child: Text('أول تشغيل: اعمل حساب المدير'),
-                  ),
-                _field(_username, 'اسم المستخدم', Icons.person),
-                _field(_password, 'كلمة المرور', Icons.lock, obscure: true),
-                if (firstRun)
-                  _field(
-                    _confirmation,
-                    'تأكيد كلمة المرور',
-                    Icons.lock_outline,
-                    obscure: true,
-                  ),
-                if (_error.isNotEmpty)
-                  Text(_error, style: const TextStyle(color: Colors.red)),
-                const SizedBox(height: 15),
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: _busy || _firstRun == null ? null : _submit,
-                    child: _busy
-                        ? const CircularProgressIndicator()
-                        : Text(firstRun ? 'إنشاء الحساب' : 'تسجيل الدخول'),
-                  ),
-                ),
-              ],
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 800;
+          final form = Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(25),
+              child: Column(
+                children: [
+                  if (!wide) ...const [
+                    LoginBrand(logoSize: 160),
+                    SizedBox(height: 25),
+                  ],
+                  _form(firstRun),
+                ],
+              ),
             ),
-          ),
-        ),
+          );
+          if (!wide) return form;
+
+          // Right-to-left: the form is on the right, the brand on the left.
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: form),
+              const Expanded(
+                child: ColoredBox(
+                  color: AppColors.surface,
+                  child: LoginBrand(),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

@@ -38,8 +38,19 @@ class _WorkTabState extends State<WorkTab> {
 
     return Column(
       children: [
-        SearchField(onChanged: (value) => setState(() => _search = value)),
-        ElevatedButton(onPressed: widget.onAdd, child: const Text('إضافة شغل')),
+        Row(
+          children: [
+            Expanded(
+              child: SearchField(
+                onChanged: (value) => setState(() => _search = value),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: widget.onAdd,
+              child: const Text('إضافة شغل'),
+            ),
+          ],
+        ),
         Expanded(
           child: RecordsTable(
             columns: const {

@@ -1,6 +1,7 @@
 import 'package:eyad_engineer/security/password_hasher.dart';
 import 'package:eyad_engineer/security/permissions.dart';
 import 'package:eyad_engineer/utils/dashboard_stats.dart';
+import 'package:eyad_engineer/utils/due_dates.dart';
 import 'package:eyad_engineer/utils/date_range.dart';
 import 'package:eyad_engineer/utils/dues.dart';
 import 'package:eyad_engineer/utils/monthly_totals.dart';
@@ -128,6 +129,26 @@ void main() {
     expect(lines.first.name, 'b');
     expect(lines.first.remaining, 70);
     expect(payrollRows(lines).last[2], '90');
+  });
+
+  test('only arrived due dates are listed, oldest first', () {
+    const dues = [
+      Due('late', 'w', 10, owedToUs: false),
+      Due('later', 'w', 20, owedToUs: false),
+      Due('older', 'w', 30, owedToUs: false),
+    ];
+    final accounts = [
+      {'name': 'late', 'source': 'w', 'due_date': '2026-03-05'},
+      {'name': 'later', 'source': 'w', 'due_date': '2026-04-01'},
+      {'name': 'older', 'source': 'w', 'due_date': '2026-03-01'},
+      {'name': 'settled', 'source': 'w', 'due_date': '2026-03-01'},
+    ];
+
+    final arrived = arrivedDueDates(accounts, dues, '2026-03-10');
+
+    expect(arrived.length, 2);
+    expect(arrived.first.due.name, 'older');
+    expect(arrived.last.date, '2026-03-05');
   });
 
   test('dues follow who owes whom', () {

@@ -3,51 +3,84 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 
 ThemeData buildAppTheme() {
+  final rounded = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(10),
+  );
+  const buttonText = TextStyle(
+    fontFamily: 'Cairo',
+    fontWeight: FontWeight.bold,
+    fontSize: 15,
+  );
+
+  OutlineInputBorder inputBorder(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: color, width: width),
+      );
+
   return ThemeData(
     brightness: Brightness.dark,
     fontFamily: 'Cairo',
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: AppColors.gold,
+      brightness: Brightness.dark,
+    ).copyWith(primary: AppColors.gold, surface: AppColors.surface),
     scaffoldBackgroundColor: AppColors.background,
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.background,
-      foregroundColor: Colors.white,
+      foregroundColor: AppColors.text,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: AppColors.surface,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: AppColors.gold, width: 2),
-      ),
+      enabledBorder: inputBorder(AppColors.outline),
+      border: inputBorder(AppColors.outline),
+      focusedBorder: inputBorder(AppColors.gold, 2),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: AppColors.gold,
-        foregroundColor: Colors.white,
+        foregroundColor: AppColors.background,
+        minimumSize: const Size(0, 44),
+        textStyle: buttonText,
+        shape: rounded,
       ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.text,
+        side: const BorderSide(color: AppColors.outline),
+        minimumSize: const Size(0, 44),
+        textStyle: buttonText,
+        shape: rounded,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: AppColors.goldLight),
     ),
     cardTheme: CardThemeData(
       color: AppColors.surface,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Colors.white12),
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppColors.border),
       ),
     ),
-    dataTableTheme: DataTableThemeData(
-      headingRowColor: WidgetStatePropertyAll(
-        AppColors.gold.withValues(alpha: 0.18),
-      ),
-      headingTextStyle: const TextStyle(
+    dataTableTheme: const DataTableThemeData(
+      headingRowColor: WidgetStatePropertyAll(AppColors.tableHeader),
+      headingTextStyle: TextStyle(
         fontFamily: 'Cairo',
         fontWeight: FontWeight.bold,
-        color: Colors.white,
+        color: AppColors.goldLight,
       ),
+      dividerThickness: 0.6,
     ),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
     tabBarTheme: const TabBarThemeData(
       indicatorColor: AppColors.gold,
-      labelColor: AppColors.gold,
+      labelColor: AppColors.goldLight,
+      unselectedLabelColor: AppColors.muted,
+      dividerColor: AppColors.border,
     ),
     dialogTheme: const DialogThemeData(backgroundColor: AppColors.surface),
   );
