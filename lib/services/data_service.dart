@@ -321,6 +321,22 @@ class DataService {
     return rows.isEmpty ? null : rows.first;
   }
 
+  /// The category of a worker or supplier, empty for anyone else.
+  static Future<String> getCategory(String source, String name) async {
+    _requireSource(source, Permission.recordWork);
+    if (source == _companies) return '';
+
+    final db = await AppDatabase.instance;
+    final rows = await db.query(
+      _personTable(source),
+      columns: ['category'],
+      where: 'name = ?',
+      whereArgs: [name],
+      limit: 1,
+    );
+    return rows.isEmpty ? '' : rows.first['category'] as String;
+  }
+
   /// Contact, transfer, opening balance, due date and daily wage. Changing
   /// where money is sent is sensitive, so old and new values are logged.
   static Future<void> updateAccount(
@@ -539,7 +555,10 @@ class DataService {
     // The screens send "desc" but read "description".
     final row = Map<String, Object?>.from(data);
     row['description'] = row.remove('desc') ?? '';
-    row['total'] = (row['qty'] as num) * (row['price'] as num);
+    final factor = row['factor'] as num? ?? 1;
+    final adminFee = row['admin_fee'] as num? ?? 0;
+    row['total'] =
+        (row['qty'] as num) * factor * (row['price'] as num) + adminFee;
     return row;
   }
 

@@ -20,22 +20,11 @@ Future<Uint8List> buildPayrollPdf(List<PayrollLine> lines) async {
         pw.Divider(thickness: 2, color: PdfColors.amber700),
         pw.Text('التاريخ : ${today()}'),
         pw.SizedBox(height: 12),
-        pw.TableHelper.fromTextArray(
-          headers: payrollHeaders,
-          data: payrollRows(lines),
-          tableDirection: pw.TextDirection.rtl,
-          cellAlignment: pw.Alignment.center,
+        rtlTable(
+          payrollHeaders,
+          payrollRows(lines),
+          flex: const [2.2, 1.2, 1.5, 2],
           cellHeight: 28,
-          headerDecoration: const pw.BoxDecoration(
-            color: PdfColors.blueGrey100,
-          ),
-          // Right-to-left tables count columns from the left.
-          columnWidths: const {
-            0: pw.FlexColumnWidth(2),
-            1: pw.FlexColumnWidth(1.5),
-            2: pw.FlexColumnWidth(1.2),
-            3: pw.FlexColumnWidth(2.2),
-          },
         ),
       ],
     ),

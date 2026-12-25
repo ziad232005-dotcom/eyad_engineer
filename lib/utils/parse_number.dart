@@ -8,6 +8,13 @@ double? parsePositiveNumber(String text) {
     normalized = normalized.replaceAll(arabicDigits[digit], '$digit');
   }
 
+  // Commas are accepted only as thousands separators, so that "12,5" is
+  // rejected instead of being read as 125.
+  normalized = normalized.replaceAll('٬', ',');
+  if (RegExp(r'^\d{1,3}(,\d{3})+(\.\d+)?$').hasMatch(normalized)) {
+    normalized = normalized.replaceAll(',', '');
+  }
+
   final value = double.tryParse(normalized);
   return value != null && value > 0 && value.isFinite ? value : null;
 }

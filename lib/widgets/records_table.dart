@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../utils/format.dart';
 import 'panel.dart';
 
 /// An extra button shown on each row of a [RecordsTable].
@@ -61,13 +62,16 @@ class RecordsTable extends StatelessWidget {
           DataRow(
             cells: [
               for (final column in columns.keys)
-                DataCell(Text('${row[column] ?? ''}')),
+                DataCell(Text(_cell(row[column]))),
               if (hasActions) DataCell(_buttons(row)),
             ],
           ),
       ],
     );
   }
+
+  static String _cell(Object? value) =>
+      value is num ? formatQuantity(value) : '${value ?? ''}';
 
   Widget _buttons(Map<String, Object?> row) {
     return Row(

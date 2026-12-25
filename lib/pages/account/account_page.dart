@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../security/permissions.dart';
 import '../../services/data_service.dart';
 import '../../services/whatsapp_service.dart';
+import '../../utils/crew.dart';
 import '../../utils/format.dart';
 import '../../utils/parse_number.dart';
 import '../../utils/projects.dart';
@@ -13,6 +14,7 @@ import '../../widgets/dialogs.dart';
 import '../people/source.dart';
 import 'account_header.dart';
 import 'account_totals.dart';
+import 'crew_work_dialog.dart';
 import 'edit_account_dialog.dart';
 import 'payment_actions.dart';
 import 'pdf_common.dart';
@@ -40,6 +42,9 @@ class _AccountPageState extends State<AccountPage> {
   List<Map<String, Object?>> _payments = [];
   List<Map<String, Object?>> _projects = [];
   Map<String, Object?>? _person;
+  String _category = '';
+
+  bool get _isCrew => _category == crewCategory;
 
   bool get _seesPayments => Session.can(Permission.recordPayments);
   bool get _canEdit => Session.can(Permission.editRecords);
@@ -64,9 +69,14 @@ class _AccountPageState extends State<AccountPage> {
     final person = _seesPayments
         ? await DataService.getPerson(widget.source.label, widget.name)
         : null;
+    final category = await DataService.getCategory(
+      widget.source.label,
+      widget.name,
+    );
 
     if (mounted) {
       setState(() {
+        _category = category;
         _projects = projects;
         _person = person;
         _works = withProjectNames(works, projects);
@@ -118,6 +128,30 @@ class _AccountPageState extends State<AccountPage> {
       await _load();
     });
   }
+
+  Future<void> _saveCrewWork([Map<String, Object?>? existing]) =>
+      guard(context, () async {
+        final values = await showCrewWorkDialog(
+          context,
+          projects: _projects,
+          existing: existing,
+        );
+        if (values == null) return;
+
+        final data = {
+          ...values,
+          'name': widget.name,
+          'source': widget.source.label,
+        };
+        existing == null
+            ? await DataService.addWork(data)
+            : await DataService.updateWork(existing['id'] as int, data);
+        await _load();
+      });
+
+  /// Crew lines have their own columns; every other line is edited as usual.
+  void _editWork(Map<String, Object?> row) =>
+      row['factor'] == null ? _saveWork(row) : _saveCrewWork(row);
 
   Future<void> _savePayment([Map<String, Object?>? existing]) async {
     final values = await showFormDialog(
@@ -177,6 +211,7 @@ class _AccountPageState extends State<AccountPage> {
     payments: _payments,
     transferDetails: transferDetails(_person),
     openingBalance: _openingBalance,
+    crew: _isCrew,
   );
 
   Future<void> _print() =>
@@ -218,8 +253,10 @@ class _AccountPageState extends State<AccountPage> {
       children: [
         WorkTab(
           works: _works,
-          onAdd: _saveWork,
-          onEdit: _canEdit ? _saveWork : null,
+          crew: _isCrew,
+          onAdd: _isCrew ? _saveCrewWork : _saveWork,
+          onAddItem: _isCrew ? _saveWork : null,
+          onEdit: _canEdit ? _editWork : null,
           onDelete: _canDelete
               ? (row) => _delete(DataService.deleteWork, row['id'] as int)
               : null,

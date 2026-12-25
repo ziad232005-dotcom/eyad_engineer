@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
@@ -35,6 +36,30 @@ Future<pw.Widget> documentHeader(String title) async {
       ),
       pw.SizedBox(width: 80),
     ],
+  );
+}
+
+/// A table that reads from right to left: the first header is the rightmost
+/// column. The columns are reversed here because older versions of the pdf
+/// package always lay them out from the left.
+pw.Widget rtlTable(
+  List<String> headers,
+  List<List<String>> data, {
+  List<double>? flex,
+  double cellHeight = 0,
+}) {
+  return pw.TableHelper.fromTextArray(
+    headers: headers.reversed.toList(),
+    data: [for (final row in data) row.reversed.toList()],
+    cellAlignment: pw.Alignment.center,
+    cellHeight: cellHeight,
+    headerDecoration: const pw.BoxDecoration(color: PdfColors.blueGrey100),
+    columnWidths: flex == null
+        ? null
+        : {
+            for (final (index, width) in flex.reversed.indexed)
+              index: pw.FlexColumnWidth(width),
+          },
   );
 }
 

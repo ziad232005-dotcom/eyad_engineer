@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../utils/crew.dart';
 import '../../utils/format.dart';
 import 'pdf_common.dart';
 
@@ -14,17 +15,10 @@ Future<Uint8List> buildStatement({
   required List<Map<String, Object?>> payments,
   String transferDetails = '',
   double openingBalance = 0,
+  bool crew = false,
 }) async {
   final total = sumOf(works, 'total');
   final paid = sumOf(payments, 'amount');
-
-  pw.Widget table(List<String> headers, List<List<String>> data) =>
-      pw.TableHelper.fromTextArray(
-        headers: headers,
-        data: data,
-        cellAlignment: pw.Alignment.center,
-        headerDecoration: const pw.BoxDecoration(color: PdfColors.blueGrey100),
-      );
 
   final header = await documentHeader('كشف حساب');
   final document = await newDocument();
@@ -40,23 +34,31 @@ Future<Uint8List> buildStatement({
         pw.Text('تاريخ الطباعة : ${today()}'),
         if (transferDetails.isNotEmpty) pw.Text('التحويل : $transferDetails'),
         pw.SizedBox(height: 20),
-        table(
-          ['التاريخ', 'البيان', 'الكمية', 'السعر', 'الإجمالي'],
-          [
-            for (final work in works)
-              [
-                '${work['date']}',
-                '${work['description']}',
-                formatNumber(work['qty'] as num),
-                formatNumber(work['price'] as num),
-                formatNumber(work['total'] as num),
-              ],
-          ],
-        ),
+        if (crew) ...[
+          rtlTable(crewColumns.values.toList(), [
+            for (final row in crewRows(works))
+              [for (final column in crewColumns.keys) _cell(row[column])],
+          ]),
+          pw.SizedBox(height: 8),
+          pw.Text('إجمالي الدقات بالألف : ${formatQuantity(crewShots(works))}'),
+        ] else
+          rtlTable(
+            ['التاريخ', 'البيان', 'الكمية', 'السعر', 'الإجمالي'],
+            [
+              for (final work in works)
+                [
+                  '${work['date']}',
+                  '${work['description']}',
+                  formatQuantity(work['qty'] as num),
+                  formatNumber(work['price'] as num),
+                  formatNumber(work['total'] as num),
+                ],
+            ],
+          ),
         pw.SizedBox(height: 20),
         pw.Text('سجل المدفوعات', style: const pw.TextStyle(fontSize: 18)),
         pw.SizedBox(height: 10),
-        table(
+        rtlTable(
           ['التاريخ', 'الدفعة', 'الملاحظات'],
           [
             for (final payment in payments)
@@ -88,3 +90,6 @@ Future<Uint8List> buildStatement({
 
   return document.save();
 }
+
+String _cell(Object? value) =>
+    value is num ? formatQuantity(value) : '${value ?? ''}';

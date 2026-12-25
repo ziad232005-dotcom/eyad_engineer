@@ -1,6 +1,8 @@
 import 'package:eyad_engineer/security/password_hasher.dart';
 import 'package:eyad_engineer/security/permissions.dart';
+import 'package:eyad_engineer/utils/crew.dart';
 import 'package:eyad_engineer/utils/dashboard_stats.dart';
+import 'package:eyad_engineer/utils/format.dart';
 import 'package:eyad_engineer/utils/due_dates.dart';
 import 'package:eyad_engineer/utils/date_range.dart';
 import 'package:eyad_engineer/utils/dues.dart';
@@ -32,6 +34,22 @@ void main() {
     expect(parsePositiveNumber('١٢٫٥'), 12.5);
     expect(parsePositiveNumber('-1'), null);
     expect(parsePositiveNumber('abc'), null);
+  });
+
+  test('numbers are grouped in thousands', () {
+    expect(formatNumber(26500), '26,500');
+    expect(formatNumber(-1234567.5), '-1,234,567.50');
+    expect(formatNumber(500), '500');
+    expect(formatQuantity(9.378), '9.378');
+    expect(parsePositiveNumber('26,500'), 26500);
+    expect(parsePositiveNumber('12,5'), null);
+  });
+
+  test('old crew notes become columns again', () {
+    final columns = crewColumnsFromNote('6.85 ألف × 36 × 170 + إدارة 3000')!;
+    expect(columns['qty'], 6.85);
+    expect(columns['admin_fee'], 3000);
+    expect(crewColumnsFromNote('سلفه'), null);
   });
 
   test('phone numbers become international', () {

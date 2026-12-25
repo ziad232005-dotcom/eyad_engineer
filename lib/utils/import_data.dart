@@ -93,6 +93,9 @@ List<ImportedPerson> parseImportFile(
             'price': positive(row['price']),
             'total': positive(row['total']),
             'note': text(row['note']),
+            // Only crew lines have these two.
+            if (row['factor'] != null) 'factor': positive(row['factor']),
+            if (row['admin_fee'] != null) 'admin_fee': number(row['admin_fee']),
           },
         ),
         payments: rows(
