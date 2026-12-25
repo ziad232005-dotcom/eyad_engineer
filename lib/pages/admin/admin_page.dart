@@ -9,6 +9,7 @@ import '../../services/backup_service.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/records_table.dart';
 import '../auth/login_page.dart';
+import 'import_action.dart';
 
 /// Users, backups and the activity log. Managers only.
 class AdminPage extends StatefulWidget {
@@ -200,6 +201,15 @@ class _AdminPageState extends State<AdminPage> {
           child: const Text('عمل نسخة احتياطية'),
         ),
         OutlinedButton(onPressed: _restore, child: const Text('استرجاع نسخة')),
+        const SizedBox(height: 20),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.upload_file),
+          label: const Text('استيراد بيانات من ملف'),
+          onPressed: () async {
+            await importFromFile(context);
+            if (mounted) await _load();
+          },
+        ),
       ],
     );
   }

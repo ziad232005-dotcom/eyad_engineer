@@ -4,6 +4,7 @@ import 'package:eyad_engineer/utils/dashboard_stats.dart';
 import 'package:eyad_engineer/utils/due_dates.dart';
 import 'package:eyad_engineer/utils/date_range.dart';
 import 'package:eyad_engineer/utils/dues.dart';
+import 'package:eyad_engineer/utils/import_data.dart';
 import 'package:eyad_engineer/utils/monthly_totals.dart';
 import 'package:eyad_engineer/utils/parse_number.dart';
 import 'package:eyad_engineer/utils/payroll.dart';
@@ -149,6 +150,23 @@ void main() {
     expect(arrived.length, 2);
     expect(arrived.first.due.name, 'older');
     expect(arrived.last.date, '2026-03-05');
+  });
+
+  test('import files are read, and bad ones are refused', () {
+    String file(double amount) =>
+        '{"format":"eyad-import","version":1,"people":[{"name":"a",'
+        '"source":"w","category":"c","opening_balance":10,'
+        '"works":[{"date":"2026-01-01","description":"d","qty":2,"price":50,'
+        '"total":100,"note":""}],'
+        '"payments":[{"date":"2026-01-02","amount":$amount,"note":""}]}]}';
+
+    final people = parseImportFile(file(30), sources: {'w'});
+
+    expect(people.single.balance, 80);
+    expect(
+      () => parseImportFile(file(-1), sources: {'w'}),
+      throwsA(isA<FormatException>()),
+    );
   });
 
   test('dues follow who owes whom', () {
