@@ -112,13 +112,16 @@ class _AccountPageState extends State<AccountPage> {
         throw const DataError('نسبة الضمان من 0 لحد 100');
       }
 
+      // A builder's line may count only part of quantity times price.
+      final factor = existing?['factor'] as num?;
       final data = {
+        if (factor != null) 'factor': factor,
         'date': values[0],
         'desc': values[1],
         'qty': qty,
         'price': price,
         'note': values[4],
-        'retention': retentionAmount(qty * price, percent),
+        'retention': retentionAmount(qty * (factor ?? 1) * price, percent),
         'name': widget.name,
         'source': widget.source.label,
       };
@@ -147,7 +150,7 @@ class _AccountPageState extends State<AccountPage> {
 
   /// Crew lines have their own columns; every other line is edited as usual.
   void _editWork(Map<String, Object?> row) =>
-      row['factor'] == null ? _saveWork(row) : _saveCrewWork(row);
+      _isCrew && row['factor'] != null ? _saveCrewWork(row) : _saveWork(row);
 
   Future<void> _savePayment([Map<String, Object?>? existing]) async {
     final values = await showFormPage(

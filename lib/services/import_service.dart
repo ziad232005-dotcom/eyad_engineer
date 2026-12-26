@@ -2,6 +2,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../security/permissions.dart';
 import '../utils/import_data.dart';
+import '../utils/mason.dart';
 import 'audit_log.dart';
 import 'database.dart';
 
@@ -29,7 +30,7 @@ class ImportService {
 
   /// Stores everything or nothing in the open site. Names it already has get
   /// no new records, so importing the same file twice does not repeat any;
-  /// their lines only learn which cells the sheet left empty.
+  /// their lines only learn how the sheet shows them.
   static Future<int> importPeople(List<ImportedPerson> people) async {
     Session.require(Permission.manageUsers);
 
@@ -45,7 +46,7 @@ class ImportService {
           limit: 1,
         );
         if (existing.isNotEmpty) {
-          await _markBlanks(txn, person);
+          await _matchSheet(txn, person);
           continue;
         }
 
@@ -79,7 +80,7 @@ class ImportService {
     return added;
   }
 
-  static Future<void> _markBlanks(
+  static Future<void> _matchSheet(
     DatabaseExecutor db,
     ImportedPerson person,
   ) async {
@@ -89,10 +90,18 @@ class ImportService {
       List<String> match,
     ) async {
       for (final row in rows) {
-        if (row['blank'] == null) continue;
+        // A builder's lines show their quantity and price as the sheet does,
+        // even where those do not multiply to the total.
+        final changes = {
+          if (row['blank'] != null) 'blank': row['blank'],
+          if (table == 'works' && person.category == masonCategory)
+            for (final column in const ['qty', 'price', 'factor', 'note'])
+              column: row[column],
+        };
+        if (changes.isEmpty) continue;
         await db.update(
           table,
-          {'blank': row['blank']},
+          changes,
           where: [
             'name = ?',
             'source = ?',
