@@ -31,7 +31,7 @@ Future<void> importFromFile(BuildContext context) => guard(context, () async {
   if (!context.mounted || !await _confirm(context, people, existing)) return;
 
   final added = await ImportService.importPeople(people);
-  if (context.mounted) showMessage(context, 'اتضاف $added اسم');
+  if (context.mounted) showMessage(context, 'اتسجل $added اسم');
 });
 
 Future<bool> _confirm(
@@ -54,7 +54,9 @@ Future<bool> _confirm(
                 title: Text('${person.name} (${person.source})'),
                 subtitle: Text(
                   existing.contains(person.name)
-                      ? 'موجود بالفعل، مش هيتكرر'
+                      ? ImportService.replaces(person)
+                            ? 'موجود: شغله ودفعاته هيتبدلوا باللي في الملف'
+                            : 'موجود بالفعل، مش هيتكرر'
                       : 'شغل: ${person.works.length}  |  '
                             'دفعات: ${person.payments.length}',
                 ),

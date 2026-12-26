@@ -28,14 +28,19 @@ class ImportService {
     ];
   }
 
-  /// Stores everything or nothing in the open site. Names it already has get
-  /// no new records, so importing the same file twice does not repeat any;
-  /// their lines only learn how the sheet shows them.
+  /// Whether importing replaces what the app holds for [person]. The builders'
+  /// accounts have to read exactly as their sheets, so theirs are replaced.
+  static bool replaces(ImportedPerson person) =>
+      person.category == masonCategory;
+
+  /// Stores everything or nothing in the open site. Other names it already has
+  /// are skipped, so importing the same file twice does not repeat any record.
   static Future<int> importPeople(List<ImportedPerson> people) async {
     Session.require(Permission.manageUsers);
 
     final db = await AppDatabase.instance;
     var added = 0;
+    var replaced = 0;
     await db.transaction((txn) async {
       for (final person in people) {
         final table = _tables[person.source]!;
@@ -46,8 +51,27 @@ class ImportService {
           limit: 1,
         );
         if (existing.isNotEmpty) {
-          await _matchSheet(txn, person);
-          continue;
+          if (!replaces(person) || !await _removeRecords(txn, person)) {
+            continue;
+          }
+          await txn.update(
+            table,
+            {
+              'category': person.category,
+              'opening_balance': person.openingBalance,
+            },
+            where: 'name = ?',
+            whereArgs: [person.name],
+          );
+          replaced++;
+        } else {
+          await txn.insert(table, {
+            'name': person.name,
+            'category': person.category,
+            'opening_balance': person.openingBalance,
+            if (table == 'workers') 'source': person.source,
+          });
+          added++;
         }
 
         final category = {'source': person.source, 'name': person.category};
@@ -59,13 +83,6 @@ class ImportService {
         );
         if (known.isEmpty) await txn.insert('categories', category);
 
-        await txn.insert(table, {
-          'name': person.name,
-          'category': person.category,
-          'opening_balance': person.openingBalance,
-          if (table == 'workers') 'source': person.source,
-        });
-
         final owner = {'name': person.name, 'source': person.source};
         for (final work in person.works) {
           await txn.insert('works', {...work, ...owner});
@@ -73,50 +90,35 @@ class ImportService {
         for (final payment in person.payments) {
           await txn.insert('payments', {...payment, ...owner});
         }
-        added++;
       }
-      await AuditLog.write(txn, 'استيراد بيانات', 'عدد الأسماء: $added');
+      await AuditLog.write(
+        txn,
+        'استيراد بيانات',
+        'أسماء جديدة: $added، اتبدلت: $replaced',
+      );
     });
-    return added;
+    return added + replaced;
   }
 
-  static Future<void> _matchSheet(
+  /// Clears the work and payments of [person]. Returns false, changing nothing,
+  /// when a transfer picture is attached, which the file could not bring back.
+  static Future<bool> _removeRecords(
     DatabaseExecutor db,
     ImportedPerson person,
   ) async {
-    Future<void> mark(
-      String table,
-      List<Map<String, Object?>> rows,
-      List<String> match,
-    ) async {
-      for (final row in rows) {
-        // A builder's lines show their quantity and price as the sheet does,
-        // even where those do not multiply to the total.
-        final changes = {
-          if (row['blank'] != null) 'blank': row['blank'],
-          if (table == 'works' && person.category == masonCategory)
-            for (final column in const ['qty', 'price', 'factor', 'note'])
-              column: row[column],
-        };
-        if (changes.isEmpty) continue;
-        await db.update(
-          table,
-          changes,
-          where: [
-            'name = ?',
-            'source = ?',
-            for (final column in match) '$column = ?',
-          ].join(' AND '),
-          whereArgs: [
-            person.name,
-            person.source,
-            for (final column in match) row[column],
-          ],
-        );
-      }
-    }
+    const owner = 'name = ? AND source = ?';
+    final args = [person.name, person.source];
+    final pictures = await db.query(
+      'attachments',
+      columns: ['payment_id'],
+      where: 'payment_id IN (SELECT id FROM payments WHERE $owner)',
+      whereArgs: args,
+      limit: 1,
+    );
+    if (pictures.isNotEmpty) return false;
 
-    await mark('works', person.works, ['date', 'description', 'total']);
-    await mark('payments', person.payments, ['date', 'amount', 'note']);
+    await db.delete('works', where: owner, whereArgs: args);
+    await db.delete('payments', where: owner, whereArgs: args);
+    return true;
   }
 }
