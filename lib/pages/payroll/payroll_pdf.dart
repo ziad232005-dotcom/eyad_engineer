@@ -13,9 +13,10 @@ Future<Uint8List> buildPayrollPdf(List<PayrollLine> lines) async {
   final document = await newDocument();
 
   document.addPage(
-    pw.MultiPage(
-      textDirection: pw.TextDirection.rtl,
-      build: (context) => [
+    onePage(
+      minWidth: 540,
+      height: 220 + (lines.length + 2) * 30,
+      children: [
         header,
         pw.Divider(thickness: 2, color: PdfColors.amber700),
         pw.Text('التاريخ : ${today()}'),

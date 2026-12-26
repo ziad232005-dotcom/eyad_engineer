@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:pdf/pdf.dart';
@@ -25,68 +26,76 @@ Future<Uint8List> buildStatement({
   final header = await documentHeader('كشف حساب');
   final document = await newDocument();
 
+  final worksTable = crew
+      ? rtlTable(
+          crewColumns.values.toList(),
+          [
+            for (final row in crewRows(works))
+              [for (final column in crewColumns.keys) _cell(row[column])],
+          ],
+          flex: const [0.5, 1.4, 1.5, 1.3, 0.8, 0.9, 1.4, 2.4],
+        )
+      : rtlTable(
+          [
+            'التاريخ',
+            'البيان',
+            'الكمية',
+            'السعر',
+            'الإجمالي',
+            if (held != 0) 'ضمان أعمال',
+          ],
+          [
+            for (final work in works)
+              [
+                '${work['date']}',
+                '${work['description']}',
+                formatQuantity(work['qty'] as num),
+                formatNumber(work['price'] as num),
+                formatNumber(work['total'] as num),
+                if (held != 0) formatNumber(work['retention'] as num),
+              ],
+          ],
+        );
+  final paymentsTable = rtlTable(
+    ['التاريخ', 'الدفعة', 'الملاحظات'],
+    [
+      for (final payment in payments)
+        [
+          '${payment['date']}',
+          formatNumber(payment['amount'] as num),
+          '${payment['note']}',
+        ],
+    ],
+    flex: const [1.3, 1.2, 2],
+  );
+
+  const rowHeight = 21.0;
+  const restHeight = 320.0;
+
+  // The work on the right and the payments beside it, as in the sheets.
   document.addPage(
-    pw.MultiPage(
-      // The crew's sheet has too many columns for an upright page.
-      pageFormat: crew ? PdfPageFormat.a4.landscape : PdfPageFormat.a4,
-      textDirection: pw.TextDirection.rtl,
-      build: (context) => [
+    onePage(
+      minWidth: crew ? 820 : 640,
+      height: restHeight + max(works.length, payments.length) * rowHeight,
+      children: [
         header,
         pw.Divider(thickness: 2, color: PdfColors.amber700),
         pw.Text('الاسم : $name'),
         pw.Text('النوع : $source'),
         pw.Text('تاريخ الطباعة : ${today()}'),
         if (transferDetails.isNotEmpty) pw.Text('التحويل : $transferDetails'),
-        pw.SizedBox(height: 20),
-        if (crew) ...[
-          rtlTable(
-            crewColumns.values.toList(),
-            [
-              for (final row in crewRows(works))
-                [for (final column in crewColumns.keys) _cell(row[column])],
-            ],
-            flex: const [0.5, 1.4, 1.5, 1.3, 0.8, 0.9, 1.4, 2.4],
-            fontSize: 10,
-          ),
-          pw.SizedBox(height: 8),
-          pw.Text('إجمالي الدقات بالألف : ${formatQuantity(crewShots(works))}'),
-        ] else
-          rtlTable(
-            [
-              'التاريخ',
-              'البيان',
-              'الكمية',
-              'السعر',
-              'الإجمالي',
-              if (held != 0) 'ضمان أعمال',
-            ],
-            [
-              for (final work in works)
-                [
-                  '${work['date']}',
-                  '${work['description']}',
-                  formatQuantity(work['qty'] as num),
-                  formatNumber(work['price'] as num),
-                  formatNumber(work['total'] as num),
-                  if (held != 0) formatNumber(work['retention'] as num),
-                ],
-            ],
-          ),
-        pw.SizedBox(height: 20),
-        pw.Text('سجل المدفوعات', style: const pw.TextStyle(fontSize: 18)),
-        pw.SizedBox(height: 10),
-        rtlTable(
-          ['التاريخ', 'الدفعة', 'الملاحظات'],
-          [
-            for (final payment in payments)
-              [
-                '${payment['date']}',
-                formatNumber(payment['amount'] as num),
-                '${payment['note']}',
-              ],
+        pw.SizedBox(height: 12),
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(flex: crew ? 7 : 3, child: worksTable),
+            pw.SizedBox(width: 10),
+            pw.Expanded(flex: crew ? 3 : 2, child: paymentsTable),
           ],
         ),
-        pw.SizedBox(height: 20),
+        pw.SizedBox(height: 12),
+        if (crew)
+          pw.Text('إجمالي الدقات بالألف : ${formatQuantity(crewShots(works))}'),
         pw.Text('إجمالي الأعمال : ${formatNumber(total)}'),
         pw.Text('إجمالي المدفوع : ${formatNumber(paid)}'),
         if (openingBalance != 0)
@@ -95,7 +104,7 @@ Future<Uint8List> buildStatement({
         pw.Text(
           'المتبقي : ${formatNumber(openingBalance + total - paid - held)}',
         ),
-        pw.SizedBox(height: 50),
+        pw.SizedBox(height: 24),
         pw.Row(
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
