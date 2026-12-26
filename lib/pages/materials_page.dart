@@ -4,7 +4,6 @@ import '../security/permissions.dart';
 import '../services/data_service.dart';
 import '../utils/format.dart';
 import '../utils/parse_number.dart';
-import '../utils/projects.dart';
 import '../utils/stock.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/records_table.dart';
@@ -21,7 +20,6 @@ class _MaterialsPageState extends State<MaterialsPage> {
   static const _units = ['قطعة', 'شيكارة', 'طن', 'متر', 'متر مكعب', 'نقلة'];
 
   List<Map<String, Object?>> _movements = [];
-  List<Map<String, Object?>> _projects = [];
 
   @override
   void initState() {
@@ -31,13 +29,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
 
   Future<void> _load() => guard(context, () async {
     final movements = await DataService.getMaterials();
-    final projects = await DataService.getProjects();
-    if (mounted) {
-      setState(() {
-        _movements = movements;
-        _projects = projects;
-      });
-    }
+    if (mounted) setState(() => _movements = movements);
   });
 
   Future<void> _move({required bool incoming}) async {
@@ -52,7 +44,6 @@ class _MaterialsPageState extends State<MaterialsPage> {
       title: incoming ? 'وارد للمخزن' : 'منصرف من المخزن',
       fields: [
         FormFieldSpec.date('التاريخ', initial: today()),
-        FormFieldSpec.choice('الموقع', choices: projectChoices(_projects)),
         if (incoming) ...[
           const FormFieldSpec('اسم الخامة'),
           FormFieldSpec.choice(
@@ -78,17 +69,16 @@ class _MaterialsPageState extends State<MaterialsPage> {
     if (values == null || !mounted) return;
 
     await guard(context, () async {
-      final Stock? chosen = incoming ? null : stocks[int.parse(values[2])];
-      final name = chosen?.name ?? values[2].trim();
-      final unit = chosen?.unit ?? values[3];
-      final qty = parsePositiveNumber(values[incoming ? 4 : 3]);
+      final Stock? chosen = incoming ? null : stocks[int.parse(values[1])];
+      final name = chosen?.name ?? values[1].trim();
+      final unit = chosen?.unit ?? values[2];
+      final qty = parsePositiveNumber(values[incoming ? 3 : 2]);
       if (name.isEmpty || qty == null) {
         throw const DataError('اكتب اسم الخامة وكمية صحيحة');
       }
 
       await DataService.addMaterial({
         'date': values[0],
-        'project_id': int.tryParse(values[1]),
         'name': name,
         'unit': unit,
         'qty': qty,
@@ -111,7 +101,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
   @override
   Widget build(BuildContext context) {
     final rows = [
-      for (final row in withProjectNames(_movements, _projects))
+      for (final row in _movements)
         {...row, 'type': row['incoming'] == 1 ? 'وارد' : 'منصرف'},
     ];
 
@@ -150,7 +140,6 @@ class _MaterialsPageState extends State<MaterialsPage> {
                 'name': 'الخامة',
                 'qty': 'الكمية',
                 'unit': 'الوحدة',
-                'project': 'الموقع',
                 'note': 'ملاحظات',
               },
               rows: rows,

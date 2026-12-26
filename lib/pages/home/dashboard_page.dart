@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../security/permissions.dart';
+import '../../services/site_service.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
 import '../../widgets/dialogs.dart';
@@ -52,7 +53,6 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
         tile('الموردين', data.suppliers),
         if (data.companies != null) tile('الشركات', data.companies!),
-        if (data.projects != null) tile('المواقع', data.projects!),
       ],
     );
   }
@@ -67,7 +67,9 @@ class _DashboardPageState extends State<DashboardPage> {
         children: [
           PageHeader(
             title: 'الرئيسية',
-            subtitle: '${today()}  |  ${Session.current?.role.label ?? ''}',
+            subtitle:
+                '${SiteService.currentName}  |  ${today()}  |  '
+                '${Session.current?.role.label ?? ''}',
             actions: [
               ElevatedButton(
                 onPressed: widget.onOpenAttendance,

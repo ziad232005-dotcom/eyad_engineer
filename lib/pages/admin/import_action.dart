@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/import_service.dart';
+import '../../services/site_service.dart';
 import '../../utils/format.dart';
 import '../../utils/import_data.dart';
 import '../../widgets/dialogs.dart';
@@ -40,12 +41,10 @@ Future<bool> _confirm(
 ) async {
   final fresh = people.where((person) => !existing.contains(person.name));
 
-  final hasSite = people.any((person) => person.site != null);
-
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('راجع قبل الاستيراد'),
+      title: Text('استيراد في موقع ${SiteService.currentName}'),
       content: SizedBox(
         width: 420,
         child: ListView(
@@ -57,10 +56,9 @@ Future<bool> _confirm(
                 title: Text('${person.name} (${person.source})'),
                 subtitle: Text(
                   existing.contains(person.name)
-                      ? 'موجود بالفعل، مش هيتضاف تاني'
+                      ? 'موجود بالفعل، مش هيتضاف'
                       : 'شغل: ${person.works.length}  |  '
-                            'دفعات: ${person.payments.length}'
-                            '${person.site == null ? '' : '  |  ${person.site}'}',
+                            'دفعات: ${person.payments.length}',
                 ),
                 trailing: Text(formatNumber(person.balance)),
               ),
@@ -73,9 +71,7 @@ Future<bool> _confirm(
           child: const Text('إلغاء'),
         ),
         ElevatedButton(
-          onPressed: fresh.isEmpty && !hasSite
-              ? null
-              : () => Navigator.pop(context, true),
+          onPressed: fresh.isEmpty ? null : () => Navigator.pop(context, true),
           child: const Text('استيراد'),
         ),
       ],

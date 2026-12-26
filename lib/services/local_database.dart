@@ -5,7 +5,7 @@ import '../utils/retention.dart';
 
 /// Opens the encrypted local database and creates its tables on first run.
 class LocalDatabase {
-  static const _version = 6;
+  static const _version = 7;
 
   static const _now = "TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))";
   static const _today = "TEXT NOT NULL DEFAULT (date('now', 'localtime'))";
@@ -160,6 +160,17 @@ class LocalDatabase {
   static const _version6Schema =
       'ALTER TABLE works ADD COLUMN retention REAL NOT NULL DEFAULT 0';
 
+  // Added in version 7. Used in the first site's file only.
+  static const _version7Schema = '''
+    CREATE TABLE sites (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE
+    )
+  ''';
+
+  /// The site the records entered before version 7 belong to.
+  static const _firstSiteName = 'أكتوبر غرب المطار';
+
   /// [hexKey] is the 256-bit encryption key as 64 hex characters.
   static Future<Database> open(String path, {required String hexKey}) {
     sqfliteFfiInit();
@@ -178,6 +189,7 @@ class LocalDatabase {
           await _upgradeToVersion4(db);
           await _upgradeToVersion5(db);
           await _upgradeToVersion6(db);
+          await _upgradeToVersion7(db);
           await _insertDefaultCategories(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
@@ -186,6 +198,7 @@ class LocalDatabase {
           if (oldVersion < 4) await _upgradeToVersion4(db);
           if (oldVersion < 5) await _upgradeToVersion5(db);
           if (oldVersion < 6) await _upgradeToVersion6(db);
+          if (oldVersion < 7) await _upgradeToVersion7(db);
         },
       ),
     );
@@ -258,6 +271,11 @@ class LocalDatabase {
         whereArgs: [work['id']],
       );
     }
+  }
+
+  static Future<void> _upgradeToVersion7(Database db) async {
+    await db.execute(_version7Schema);
+    await db.insert('sites', {'name': _firstSiteName});
   }
 
   static Future<void> _insertDefaultCategories(Database db) async {

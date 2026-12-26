@@ -1,5 +1,3 @@
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-
 import '../security/permissions.dart';
 import '../utils/import_data.dart';
 import 'audit_log.dart';
@@ -27,9 +25,8 @@ class ImportService {
     ];
   }
 
-  /// Stores everything or nothing. Names already in the app are not added
-  /// again, so importing the same file twice does not repeat any record; their
-  /// records that have no site yet get the one in the file.
+  /// Stores everything or nothing in the open site. Names it already has are
+  /// skipped, so importing the same file twice does not repeat any record.
   static Future<int> importPeople(List<ImportedPerson> people) async {
     Session.require(Permission.manageUsers);
 
@@ -44,13 +41,7 @@ class ImportService {
           whereArgs: [person.name],
           limit: 1,
         );
-        final owner = {'name': person.name, 'source': person.source};
-        final siteId = await _siteId(txn, person.site);
-
-        if (existing.isNotEmpty) {
-          if (siteId != null) await _placeOnSite(txn, owner, siteId);
-          continue;
-        }
+        if (existing.isNotEmpty) continue;
 
         final category = {'source': person.source, 'name': person.category};
         final known = await txn.query(
@@ -68,49 +59,17 @@ class ImportService {
           if (table == 'workers') 'source': person.source,
         });
 
+        final owner = {'name': person.name, 'source': person.source};
         for (final work in person.works) {
-          await txn.insert('works', {...work, ...owner, 'project_id': siteId});
+          await txn.insert('works', {...work, ...owner});
         }
         for (final payment in person.payments) {
-          await txn.insert('payments', {
-            ...payment,
-            ...owner,
-            'project_id': siteId,
-          });
+          await txn.insert('payments', {...payment, ...owner});
         }
         added++;
       }
       await AuditLog.write(txn, 'استيراد بيانات', 'عدد الأسماء: $added');
     });
     return added;
-  }
-
-  /// The site called [name], created when it is new. Null when there is none.
-  static Future<Object?> _siteId(DatabaseExecutor db, String? name) async {
-    if (name == null) return null;
-
-    final rows = await db.query(
-      'projects',
-      where: 'name = ?',
-      whereArgs: [name],
-    );
-    return rows.isEmpty
-        ? db.insert('projects', {'name': name})
-        : rows.first['id'];
-  }
-
-  static Future<void> _placeOnSite(
-    DatabaseExecutor db,
-    Map<String, String> owner,
-    Object siteId,
-  ) async {
-    for (final table in ['works', 'payments']) {
-      await db.update(
-        table,
-        {'project_id': siteId},
-        where: 'name = ? AND source = ? AND project_id IS NULL',
-        whereArgs: [owner['name'], owner['source']],
-      );
-    }
   }
 }

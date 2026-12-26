@@ -4,7 +4,6 @@ import '../security/permissions.dart';
 import '../services/data_service.dart';
 import '../utils/format.dart';
 import '../utils/parse_number.dart';
-import '../utils/projects.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/records_table.dart';
 
@@ -18,7 +17,6 @@ class ExpensesPage extends StatefulWidget {
 
 class _ExpensesPageState extends State<ExpensesPage> {
   List<Map<String, Object?>> _expenses = [];
-  List<Map<String, Object?>> _projects = [];
 
   @override
   void initState() {
@@ -28,13 +26,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
 
   Future<void> _load() => guard(context, () async {
     final expenses = await DataService.getExpenses();
-    final projects = await DataService.getProjects();
-    if (mounted) {
-      setState(() {
-        _projects = projects;
-        _expenses = withProjectNames(expenses, projects);
-      });
-    }
+    if (mounted) setState(() => _expenses = expenses);
   });
 
   Future<void> _save([Map<String, Object?>? existing]) async {
@@ -46,11 +38,6 @@ class _ExpensesPageState extends State<ExpensesPage> {
           'التاريخ',
           initial: '${existing?['date'] ?? today()}',
         ),
-        FormFieldSpec.choice(
-          'الموقع',
-          choices: projectChoices(_projects),
-          initial: initialProject(_projects, existing),
-        ),
         FormFieldSpec('المبلغ', initial: '${existing?['amount'] ?? ''}'),
         FormFieldSpec('البيان', initial: '${existing?['note'] ?? ''}'),
       ],
@@ -58,18 +45,13 @@ class _ExpensesPageState extends State<ExpensesPage> {
     if (values == null || !mounted) return;
 
     await guard(context, () async {
-      final amount = parsePositiveNumber(values[2]);
-      final note = values[3].trim();
+      final amount = parsePositiveNumber(values[1]);
+      final note = values[2].trim();
       if (amount == null || note.isEmpty) {
         throw const DataError('اكتب مبلغ صحيح والبيان');
       }
 
-      final data = {
-        'date': values[0],
-        'project_id': int.tryParse(values[1]),
-        'amount': amount,
-        'note': note,
-      };
+      final data = {'date': values[0], 'amount': amount, 'note': note};
       existing == null
           ? await DataService.addExpense(data)
           : await DataService.updateExpense(existing['id'] as int, data);
@@ -106,7 +88,6 @@ class _ExpensesPageState extends State<ExpensesPage> {
             child: RecordsTable(
               columns: const {
                 'date': 'التاريخ',
-                'project': 'الموقع',
                 'note': 'البيان',
                 'amount': 'المبلغ',
               },

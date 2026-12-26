@@ -12,7 +12,7 @@ import '../payroll/payroll_page.dart';
 import '../people/categories_page.dart';
 import '../people/people_page.dart';
 import '../people/source.dart';
-import '../projects_page.dart';
+import '../sites_page.dart';
 
 /// One destination in the sidebar.
 class AppSection {
@@ -70,12 +70,7 @@ final sectionGroups = <SectionGroup>[
   ]),
   SectionGroup('الشغل', [
     attendanceSection,
-    AppSection(
-      'المواقع',
-      Icons.apartment,
-      (_) => const ProjectsPage(),
-      permission: Permission.viewFinance,
-    ),
+    AppSection('المواقع', Icons.apartment, (_) => const SitesPage()),
     AppSection('مخزن الخامات', Icons.inventory, (_) => const MaterialsPage()),
   ]),
   SectionGroup('الفلوس', [

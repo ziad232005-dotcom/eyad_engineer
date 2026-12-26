@@ -7,18 +7,43 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../security/password_hasher.dart';
 import 'local_database.dart';
 
-/// The single shared database connection of the app.
+/// The database files of the app. Every site keeps its records in its own
+/// file. The first site's file also holds the users and the list of sites.
 class AppDatabase {
   static const fileName = 'eyad_engineer.secure.db';
+  static const firstSite = 1;
   static const _keyName = 'database_key';
 
-  static Future<Database>? _instance;
+  static final _open = <int, Future<Database>>{};
+  static int _site = firstSite;
 
-  static Future<Database> get instance => _instance ??= _open();
+  /// The site whose records the screens show.
+  static int get site => _site;
+  static void useSite(int id) => _site = id;
 
-  static Future<String> path() async {
+  /// The records of the current site.
+  static Future<Database> get instance => of(_site);
+
+  /// Users and the list of sites.
+  static Future<Database> get main => of(firstSite);
+
+  static Future<Database> of(int site) => _open[site] ??= _openSite(site);
+
+  static Future<String> path([int site = firstSite]) async {
     final directory = await getApplicationSupportDirectory();
-    return '${directory.path}${Platform.pathSeparator}$fileName';
+    final name = site == firstSite ? fileName : 'eyad_site_$site.secure.db';
+    return '${directory.path}${Platform.pathSeparator}$name';
+  }
+
+  /// The files of the sites besides the first one.
+  static Future<List<File>> siteFiles() async {
+    final directory = await getApplicationSupportDirectory();
+    final pattern = RegExp(r'^eyad_site_\d+\.secure\.db$');
+    return directory
+        .listSync()
+        .whereType<File>()
+        .where((file) => pattern.hasMatch(file.uri.pathSegments.last))
+        .toList();
   }
 
   /// The key is kept by the operating system's protected storage.
@@ -41,11 +66,14 @@ class AppDatabase {
   }
 
   static Future<void> close() async {
-    final open = _instance;
-    _instance = null;
-    await (await open)?.close();
+    final open = _open.values.toList();
+    _open.clear();
+    _site = firstSite;
+    for (final db in open) {
+      await (await db).close();
+    }
   }
 
-  static Future<Database> _open() async =>
-      LocalDatabase.open(await path(), hexKey: await key());
+  static Future<Database> _openSite(int site) async =>
+      LocalDatabase.open(await path(site), hexKey: await key());
 }

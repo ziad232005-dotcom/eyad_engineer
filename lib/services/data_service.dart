@@ -222,61 +222,6 @@ class DataService {
   static Future<bool> deleteCompany(int id) =>
       _deletePerson('companies', _companies, id);
 
-  // Projects
-
-  static Future<List<Map<String, Object?>>> getProjects() =>
-      _getAll('projects', Permission.recordWork);
-
-  static Future<bool> addProject(String name) async {
-    Session.require(Permission.manageLists);
-
-    final db = await AppDatabase.instance;
-    final existing = await db.query(
-      'projects',
-      where: 'name = ?',
-      whereArgs: [name],
-      limit: 1,
-    );
-    if (existing.isNotEmpty) throw const DataError('الموقع ده موجود بالفعل');
-
-    return _insert('projects', {'name': name});
-  }
-
-  static Future<bool> deleteProject(int id) async {
-    Session.require(Permission.deleteRecords);
-
-    final db = await AppDatabase.instance;
-    for (final table in ['works', 'payments', 'expenses', 'materials']) {
-      final linked = await db.query(
-        table,
-        where: 'project_id = ?',
-        whereArgs: [id],
-        limit: 1,
-      );
-      if (linked.isNotEmpty) {
-        throw const DataError('الموقع عليه حسابات، مينفعش يتحذف');
-      }
-    }
-
-    return _delete('projects', id);
-  }
-
-  static Future<void> updateProject(
-    int id, {
-    required String name,
-    required double budget,
-  }) async {
-    Session.require(Permission.editRecords);
-
-    final db = await AppDatabase.instance;
-    await db.transaction((txn) async {
-      await _requireFreeName(txn, 'projects', name, id);
-      final changes = {'name': name, 'budget': budget};
-      await txn.update('projects', changes, where: 'id = ?', whereArgs: [id]);
-      await AuditLog.write(txn, 'تعديل موقع', '#$id $changes');
-    });
-  }
-
   // General expenses
 
   static Future<List<Map<String, Object?>>> getExpenses() =>
@@ -419,7 +364,6 @@ class DataService {
   static Future<List<String>> recordAttendance(
     String date,
     Iterable<String> names,
-    int? projectId,
   ) async {
     Session.require(Permission.recordWork);
     final present = await getPresent(date);
@@ -449,7 +393,6 @@ class DataService {
           'total': wage,
           'name': name,
           'source': 'عمال',
-          'project_id': projectId,
         });
         await AuditLog.write(txn, 'تسجيل حضور', '$name $date');
       }

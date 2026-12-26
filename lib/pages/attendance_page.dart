@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../services/data_service.dart';
 import '../utils/format.dart';
-import '../utils/projects.dart';
 import '../widgets/dialogs.dart';
 
 /// Ticks who came to work; each tick adds one day at the worker's wage.
@@ -15,9 +14,7 @@ class AttendancePage extends StatefulWidget {
 
 class _AttendancePageState extends State<AttendancePage> {
   String _date = today();
-  String _project = '';
   List<String> _workers = [];
-  List<Map<String, Object?>> _projects = [];
   Set<String> _present = {};
   final Set<String> _selected = {};
   bool _saving = false;
@@ -31,14 +28,12 @@ class _AttendancePageState extends State<AttendancePage> {
   Future<void> _load() => guard(context, () async {
     final date = _date;
     final workers = await DataService.getWorkers();
-    final projects = await DataService.getProjects();
     final present = await DataService.getPresent(date);
 
     // Ignores the answer if another date was picked meanwhile.
     if (!mounted || date != _date) return;
     setState(() {
       _workers = [for (final worker in workers) worker['name'] as String];
-      _projects = projects;
       _present = present;
     });
   });
@@ -63,11 +58,7 @@ class _AttendancePageState extends State<AttendancePage> {
   Future<void> _save() async {
     setState(() => _saving = true);
     await guard(context, () async {
-      final skipped = await DataService.recordAttendance(
-        _date,
-        _selected,
-        int.tryParse(_project),
-      );
+      final skipped = await DataService.recordAttendance(_date, _selected);
       _selected.clear();
       await _load();
       if (mounted) {
@@ -113,22 +104,6 @@ class _AttendancePageState extends State<AttendancePage> {
                   onPressed: _pickDate,
                   icon: const Icon(Icons.date_range),
                   label: Text(_date),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _project,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'الموقع'),
-                    items: [
-                      for (final choice in projectChoices(_projects).entries)
-                        DropdownMenuItem(
-                          value: choice.key,
-                          child: Text(choice.value),
-                        ),
-                    ],
-                    onChanged: (value) => _project = value ?? '',
-                  ),
                 ),
               ],
             ),

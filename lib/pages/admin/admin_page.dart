@@ -140,12 +140,13 @@ class _AdminPageState extends State<AdminPage> {
         const FormFieldSpec('كلمة مرور النسخة', obscure: true),
       ],
     );
-    if (values == null) return;
+    if (values == null || !mounted) return;
 
+    // The root navigator, so the sidebar closes as well. Taken before the
+    // restore, which reopens the first site and so replaces this page.
+    final navigator = Navigator.of(context, rootNavigator: true);
     await BackupService.restore(File(values[0]), values[1]);
-    if (!mounted) return;
-    // The root navigator, so the sidebar closes as well.
-    Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+    navigator.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginPage()),
       (route) => false,
     );

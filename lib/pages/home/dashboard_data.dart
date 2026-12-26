@@ -13,7 +13,6 @@ class DashboardData {
     required this.activeWorkers,
     required this.suppliers,
     this.companies,
-    this.projects,
     this.money,
     this.dueDates = const [],
   });
@@ -22,7 +21,6 @@ class DashboardData {
   final int activeWorkers;
   final int suppliers;
   final int? companies;
-  final int? projects;
   final MoneyStats? money;
   final List<DueDate> dueDates;
 
@@ -62,7 +60,6 @@ class DashboardData {
       activeWorkers: activeWorkers,
       suppliers: suppliers.length,
       companies: companies,
-      projects: (await DataService.getProjects()).length,
       money: MoneyStats.from(
         works: works,
         openings: accounts,

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../security/permissions.dart';
 import '../../services/auth_service.dart';
 import '../../services/backup_service.dart';
+import '../../services/site_service.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/dialogs.dart';
 import '../auth/login_page.dart';
@@ -19,18 +20,35 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  final _pages = GlobalKey<NavigatorState>();
+  // Replaced when another site opens, so no page of the old one stays.
+  var _pages = GlobalKey<NavigatorState>();
   // Bumped to reload the home figures after visiting other pages.
   final _homeRevision = ValueNotifier(0);
-  late final _observer = _HomeObserver(_onHomeShown);
+  late var _observer = _HomeObserver(_onHomeShown);
 
   String _selected = Sidebar.homeTitle;
 
   @override
+  void initState() {
+    super.initState();
+    SiteService.current.addListener(_onSiteOpened);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) guard(context, SiteService.load);
+    });
+  }
+
+  @override
   void dispose() {
+    SiteService.current.removeListener(_onSiteOpened);
     _homeRevision.dispose();
     super.dispose();
   }
+
+  void _onSiteOpened() => setState(() {
+    _pages = GlobalKey<NavigatorState>();
+    _observer = _HomeObserver(_onHomeShown);
+    _selected = Sidebar.homeTitle;
+  });
 
   void _onHomeShown() {
     _homeRevision.value++;

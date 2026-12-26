@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../security/permissions.dart';
+import '../../services/site_service.dart';
 import '../../theme/app_colors.dart';
 import 'sections.dart';
 
@@ -80,6 +81,31 @@ class Sidebar extends StatelessWidget {
     );
   }
 
+  Widget _sitePicker() {
+    return ValueListenableBuilder(
+      valueListenable: SiteService.sites,
+      builder: (context, sites, _) => ValueListenableBuilder(
+        valueListenable: SiteService.current,
+        builder: (context, current, _) => DropdownButtonFormField<int>(
+          // A new key shows a site chosen from elsewhere.
+          key: ValueKey((current, sites.length)),
+          initialValue: sites.any((site) => site.id == current)
+              ? current
+              : null,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'الموقع'),
+          items: [
+            for (final site in sites)
+              DropdownMenuItem(value: site.id, child: Text(site.name)),
+          ],
+          onChanged: (id) {
+            if (id != null) SiteService.open(id);
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _user() {
     final user = Session.current;
 
@@ -122,6 +148,8 @@ class Sidebar extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 children: [
                   _brand(),
+                  const SizedBox(height: 16),
+                  _sitePicker(),
                   const SizedBox(height: 12),
                   _item(homeTitle, Icons.home, null),
                   for (final group in sectionGroups)

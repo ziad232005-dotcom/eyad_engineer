@@ -48,7 +48,7 @@ class _WorkTabState extends State<WorkTab> {
     ];
     final visible = rows
         .where(
-          (work) => '${work['description']} ${work['note']} ${work['project']}'
+          (work) => '${work['description']} ${work['note']}'
               .toLowerCase()
               .contains(query),
         )
@@ -97,7 +97,6 @@ class _WorkTabState extends State<WorkTab> {
                 ? crewColumns
                 : {
                     'date': 'التاريخ',
-                    'project': 'الموقع',
                     'description': 'البيان',
                     'qty': 'الكمية',
                     'price': 'السعر',

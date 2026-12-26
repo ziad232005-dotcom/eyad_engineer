@@ -8,7 +8,6 @@ import '../../services/whatsapp_service.dart';
 import '../../utils/crew.dart';
 import '../../utils/format.dart';
 import '../../utils/parse_number.dart';
-import '../../utils/projects.dart';
 import '../../utils/retention.dart';
 import '../../utils/whatsapp_number.dart';
 import '../../widgets/dialogs.dart';
@@ -41,7 +40,6 @@ class _AccountPageState extends State<AccountPage> {
 
   List<Map<String, Object?>> _works = [];
   List<Map<String, Object?>> _payments = [];
-  List<Map<String, Object?>> _projects = [];
   Map<String, Object?>? _person;
   String _category = '';
 
@@ -66,7 +64,6 @@ class _AccountPageState extends State<AccountPage> {
         ? (await DataService.getPayments()).where(_isMine).toList()
         : <Map<String, Object?>>[];
 
-    final projects = await DataService.getProjects();
     final person = _seesPayments
         ? await DataService.getPerson(widget.source.label, widget.name)
         : null;
@@ -78,10 +75,9 @@ class _AccountPageState extends State<AccountPage> {
     if (mounted) {
       setState(() {
         _category = category;
-        _projects = projects;
         _person = person;
-        _works = withProjectNames(works, projects);
-        _payments = withProjectNames(payments, projects);
+        _works = works;
+        _payments = payments;
       });
     }
   });
@@ -95,11 +91,6 @@ class _AccountPageState extends State<AccountPage> {
           'التاريخ',
           initial: '${existing?['date'] ?? today()}',
         ),
-        FormFieldSpec.choice(
-          'الموقع',
-          choices: projectChoices(_projects),
-          initial: initialProject(_projects, existing),
-        ),
         FormFieldSpec('البيان', initial: '${existing?['description'] ?? ''}'),
         FormFieldSpec('الكمية', initial: '${existing?['qty'] ?? ''}'),
         FormFieldSpec('السعر', initial: '${existing?['price'] ?? ''}'),
@@ -110,22 +101,21 @@ class _AccountPageState extends State<AccountPage> {
     if (values == null || !mounted) return;
 
     await guard(context, () async {
-      final qty = parsePositiveNumber(values[3]);
-      final price = parsePositiveNumber(values[4]);
+      final qty = parsePositiveNumber(values[2]);
+      final price = parsePositiveNumber(values[3]);
       if (qty == null || price == null) throw _invalidNumber;
-      final noRetention = ['', '0'].contains(values[6].trim());
-      final percent = noRetention ? 0.0 : parsePositiveNumber(values[6]);
+      final noRetention = ['', '0'].contains(values[5].trim());
+      final percent = noRetention ? 0.0 : parsePositiveNumber(values[5]);
       if (percent == null || percent > 100) {
         throw const DataError('نسبة الضمان من 0 لحد 100');
       }
 
       final data = {
         'date': values[0],
-        'project_id': int.tryParse(values[1]),
-        'desc': values[2],
+        'desc': values[1],
         'qty': qty,
         'price': price,
-        'note': values[5],
+        'note': values[4],
         'retention': retentionAmount(qty * price, percent),
         'name': widget.name,
         'source': widget.source.label,
@@ -139,11 +129,7 @@ class _AccountPageState extends State<AccountPage> {
 
   Future<void> _saveCrewWork([Map<String, Object?>? existing]) =>
       guard(context, () async {
-        final values = await showCrewWorkDialog(
-          context,
-          projects: _projects,
-          existing: existing,
-        );
+        final values = await showCrewWorkDialog(context, existing: existing);
         if (values == null) return;
 
         final data = {
@@ -170,11 +156,6 @@ class _AccountPageState extends State<AccountPage> {
           'التاريخ',
           initial: '${existing?['date'] ?? today()}',
         ),
-        FormFieldSpec.choice(
-          'الموقع',
-          choices: projectChoices(_projects),
-          initial: initialProject(_projects, existing),
-        ),
         FormFieldSpec('المبلغ', initial: '${existing?['amount'] ?? ''}'),
         FormFieldSpec('ملاحظات', initial: '${existing?['note'] ?? ''}'),
       ],
@@ -182,14 +163,13 @@ class _AccountPageState extends State<AccountPage> {
     if (values == null || !mounted) return;
 
     await guard(context, () async {
-      final amount = parsePositiveNumber(values[2]);
+      final amount = parsePositiveNumber(values[1]);
       if (amount == null) throw _invalidNumber;
 
       final data = {
         'date': values[0],
-        'project_id': int.tryParse(values[1]),
         'amount': amount,
-        'note': values[3],
+        'note': values[2],
         'name': widget.name,
         'source': widget.source.label,
       };

@@ -3,6 +3,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../../services/site_service.dart';
+
 /// Opens the print dialog for an already built document.
 Future<void> printPdf(Uint8List bytes) async {
   await Printing.layoutPdf(onLayout: (format) async => bytes);
@@ -32,6 +34,7 @@ Future<pw.Widget> documentHeader(String title) async {
         children: [
           pw.Text(title, style: const pw.TextStyle(fontSize: 26)),
           pw.Text('شركة إياد إنجنير للمقاولات والتوريدات'),
+          pw.Text('موقع ${SiteService.currentName}'),
         ],
       ),
       pw.SizedBox(width: 80),

@@ -20,7 +20,7 @@ class AuthService {
   static const _wrongCredentials = AuthError('اسم المستخدم أو كلمة المرور غلط');
 
   static Future<bool> hasUsers() async {
-    final db = await AppDatabase.instance;
+    final db = await AppDatabase.main;
     return (await db.query('users', limit: 1)).isNotEmpty;
   }
 
@@ -34,7 +34,7 @@ class AuthService {
   }
 
   static Future<void> signIn(String username, String password) async {
-    final db = await AppDatabase.instance;
+    final db = await AppDatabase.main;
     final rows = await db.query(
       'users',
       where: 'username = ?',
@@ -91,7 +91,7 @@ class AuthService {
   static Future<List<AppUser>> users() async {
     Session.require(Permission.manageUsers);
 
-    final db = await AppDatabase.instance;
+    final db = await AppDatabase.main;
     final rows = await db.query('users', orderBy: 'id');
     return [
       for (final row in rows)
@@ -119,7 +119,7 @@ class AuthService {
       throw const AuthError('مينفعش تحذف حسابك');
     }
 
-    final db = await AppDatabase.instance;
+    final db = await AppDatabase.main;
     await db.delete('users', where: 'id = ?', whereArgs: [user.id]);
     await AuditLog.write(db, 'حذف مستخدم', user.username);
   }
@@ -132,7 +132,7 @@ class AuthService {
     final user = Session.current;
     if (user == null) throw const PermissionDenied();
 
-    final db = await AppDatabase.instance;
+    final db = await AppDatabase.main;
     final rows = await db.query('users', where: 'id = ?', whereArgs: [user.id]);
     final hash = rows.first['password_hash'] as String;
     if (!await PasswordHasher.verify(currentPassword, hash)) {
@@ -151,7 +151,7 @@ class AuthService {
   static Future<void> _savePassword(int userId, String password) async {
     _checkPassword(password);
 
-    final db = await AppDatabase.instance;
+    final db = await AppDatabase.main;
     await db.update(
       'users',
       {
@@ -180,7 +180,7 @@ class AuthService {
     if (name.isEmpty) throw const AuthError('اكتب اسم المستخدم');
     _checkPassword(password);
 
-    final db = await AppDatabase.instance;
+    final db = await AppDatabase.main;
     final existing = await db.query(
       'users',
       where: 'username = ?',
