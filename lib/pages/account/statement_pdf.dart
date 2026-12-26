@@ -27,6 +27,8 @@ Future<Uint8List> buildStatement({
 
   document.addPage(
     pw.MultiPage(
+      // The crew's sheet has too many columns for an upright page.
+      pageFormat: crew ? PdfPageFormat.a4.landscape : PdfPageFormat.a4,
       textDirection: pw.TextDirection.rtl,
       build: (context) => [
         header,
@@ -37,10 +39,15 @@ Future<Uint8List> buildStatement({
         if (transferDetails.isNotEmpty) pw.Text('التحويل : $transferDetails'),
         pw.SizedBox(height: 20),
         if (crew) ...[
-          rtlTable(crewColumns.values.toList(), [
-            for (final row in crewRows(works))
-              [for (final column in crewColumns.keys) _cell(row[column])],
-          ]),
+          rtlTable(
+            crewColumns.values.toList(),
+            [
+              for (final row in crewRows(works))
+                [for (final column in crewColumns.keys) _cell(row[column])],
+            ],
+            flex: const [0.5, 1.4, 1.5, 1.3, 0.8, 0.9, 1.4, 2.4],
+            fontSize: 10,
+          ),
           pw.SizedBox(height: 8),
           pw.Text('إجمالي الدقات بالألف : ${formatQuantity(crewShots(works))}'),
         ] else

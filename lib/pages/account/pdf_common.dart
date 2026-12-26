@@ -43,20 +43,26 @@ Future<pw.Widget> documentHeader(String title) async {
 }
 
 /// A table that reads from right to left: the first header is the rightmost
-/// column. The columns are reversed here because older versions of the pdf
-/// package always lay them out from the left.
+/// column, and [flex] gives the column widths in the same order.
 pw.Widget rtlTable(
   List<String> headers,
   List<List<String>> data, {
   List<double>? flex,
   double cellHeight = 0,
+  double? fontSize,
 }) {
+  final style = fontSize == null ? null : pw.TextStyle(fontSize: fontSize);
+
   return pw.TableHelper.fromTextArray(
-    headers: headers.reversed.toList(),
-    data: [for (final row in data) row.reversed.toList()],
+    headers: headers,
+    data: data,
+    tableDirection: pw.TextDirection.rtl,
     cellAlignment: pw.Alignment.center,
     cellHeight: cellHeight,
+    cellStyle: style,
+    headerStyle: style,
     headerDecoration: const pw.BoxDecoration(color: PdfColors.blueGrey100),
+    // The library counts column widths from the left.
     columnWidths: flex == null
         ? null
         : {
