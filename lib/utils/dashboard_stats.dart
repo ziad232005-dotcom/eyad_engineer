@@ -1,5 +1,6 @@
 import 'dues.dart';
 import 'format.dart';
+import 'mason.dart';
 
 /// The money totals shown on the home page.
 class MoneyStats {
@@ -21,9 +22,10 @@ class MoneyStats {
     bool isIncome(Map<String, Object?> row) => row['source'] == companySource;
 
     final received = sumOf(payments.where(isIncome), 'amount');
-    final spent =
-        sumOf(payments.where((row) => !isIncome(row)), 'amount') +
-        sumOf(expenses, 'amount');
+    final paidOut = payments.where(
+      (row) => !isIncome(row) && !isSheetDeduction(row),
+    );
+    final spent = sumOf(paidOut, 'amount') + sumOf(expenses, 'amount');
 
     var owedToUs = 0.0;
     var weOwe = 0.0;

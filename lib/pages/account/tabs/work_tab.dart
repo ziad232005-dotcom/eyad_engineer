@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../utils/crew.dart';
 import '../../../utils/format.dart';
+import '../../../utils/mason.dart';
 import '../../../utils/retention.dart';
 import '../../../widgets/records_table.dart';
 import '../../../widgets/search_field.dart';
@@ -15,6 +16,7 @@ class WorkTab extends StatefulWidget {
     this.onAddItem,
     this.onRelease,
     this.crew = false,
+    this.mason = false,
     this.onEdit,
     this.onDelete,
   });
@@ -25,6 +27,7 @@ class WorkTab extends StatefulWidget {
   /// Adds a line that is not counted in دقات, on a crew account.
   final VoidCallback? onAddItem;
   final bool crew;
+  final bool mason;
 
   /// Releases the retention; null when nothing is held.
   final VoidCallback? onRelease;
@@ -42,10 +45,13 @@ class _WorkTabState extends State<WorkTab> {
   Widget build(BuildContext context) {
     final query = _search.toLowerCase();
     final holds = heldRetention(widget.works) != 0;
-    final rows = [
-      for (final row in widget.crew ? crewRows(widget.works) : widget.works)
-        {...row, if (row['retention'] == 0) 'retention': ''},
-    ];
+    final rows = widget.mason
+        ? masonWorkRows(widget.works)
+        : [
+            for (final row
+                in widget.crew ? crewRows(widget.works) : widget.works)
+              {...row, if (row['retention'] == 0) 'retention': ''},
+          ];
     final visible = rows
         .where(
           (work) => '${work['description']} ${work['note']}'
@@ -93,7 +99,9 @@ class _WorkTabState extends State<WorkTab> {
           ),
         Expanded(
           child: RecordsTable(
-            columns: widget.crew
+            columns: widget.mason
+                ? masonWorkColumns
+                : widget.crew
                 ? crewColumns
                 : {
                     'date': 'التاريخ',

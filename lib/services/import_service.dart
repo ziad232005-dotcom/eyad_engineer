@@ -1,3 +1,5 @@
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
 import '../security/permissions.dart';
 import '../utils/import_data.dart';
 import 'audit_log.dart';
@@ -25,8 +27,9 @@ class ImportService {
     ];
   }
 
-  /// Stores everything or nothing in the open site. Names it already has are
-  /// skipped, so importing the same file twice does not repeat any record.
+  /// Stores everything or nothing in the open site. Names it already has get
+  /// no new records, so importing the same file twice does not repeat any;
+  /// their lines only learn which cells the sheet left empty.
   static Future<int> importPeople(List<ImportedPerson> people) async {
     Session.require(Permission.manageUsers);
 
@@ -41,7 +44,10 @@ class ImportService {
           whereArgs: [person.name],
           limit: 1,
         );
-        if (existing.isNotEmpty) continue;
+        if (existing.isNotEmpty) {
+          await _markBlanks(txn, person);
+          continue;
+        }
 
         final category = {'source': person.source, 'name': person.category};
         final known = await txn.query(
@@ -71,5 +77,37 @@ class ImportService {
       await AuditLog.write(txn, 'استيراد بيانات', 'عدد الأسماء: $added');
     });
     return added;
+  }
+
+  static Future<void> _markBlanks(
+    DatabaseExecutor db,
+    ImportedPerson person,
+  ) async {
+    Future<void> mark(
+      String table,
+      List<Map<String, Object?>> rows,
+      List<String> match,
+    ) async {
+      for (final row in rows) {
+        if (row['blank'] == null) continue;
+        await db.update(
+          table,
+          {'blank': row['blank']},
+          where: [
+            'name = ?',
+            'source = ?',
+            for (final column in match) '$column = ?',
+          ].join(' AND '),
+          whereArgs: [
+            person.name,
+            person.source,
+            for (final column in match) row[column],
+          ],
+        );
+      }
+    }
+
+    await mark('works', person.works, ['date', 'description', 'total']);
+    await mark('payments', person.payments, ['date', 'amount', 'note']);
   }
 }

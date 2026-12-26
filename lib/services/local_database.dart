@@ -5,7 +5,7 @@ import '../utils/retention.dart';
 
 /// Opens the encrypted local database and creates its tables on first run.
 class LocalDatabase {
-  static const _version = 8;
+  static const _version = 9;
 
   static const _now = "TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))";
   static const _today = "TEXT NOT NULL DEFAULT (date('now', 'localtime'))";
@@ -172,6 +172,19 @@ class LocalDatabase {
   static const _version8Schema =
       'ALTER TABLE materials ADD COLUMN work_id INTEGER';
 
+  // Added in version 9. `blank` names the cells a line left empty in the sheet
+  // it came from; `mix` is what a thousand bricks take.
+  static const _version9Schema = [
+    "ALTER TABLE works ADD COLUMN blank TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE payments ADD COLUMN blank TEXT NOT NULL DEFAULT ''",
+    '''
+    CREATE TABLE mix (
+      name TEXT PRIMARY KEY,
+      qty REAL NOT NULL CHECK (qty > 0)
+    )
+    ''',
+  ];
+
   /// The site the records entered before version 7 belong to.
   static const _firstSiteName = 'أكتوبر غرب المطار';
 
@@ -195,6 +208,7 @@ class LocalDatabase {
           await _upgradeToVersion6(db);
           await _upgradeToVersion7(db);
           await db.execute(_version8Schema);
+          await _upgradeToVersion9(db);
           await _insertDefaultCategories(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
@@ -205,6 +219,7 @@ class LocalDatabase {
           if (oldVersion < 6) await _upgradeToVersion6(db);
           if (oldVersion < 7) await _upgradeToVersion7(db);
           if (oldVersion < 8) await db.execute(_version8Schema);
+          if (oldVersion < 9) await _upgradeToVersion9(db);
         },
       ),
     );
@@ -282,6 +297,21 @@ class LocalDatabase {
   static Future<void> _upgradeToVersion7(Database db) async {
     await db.execute(_version7Schema);
     await db.insert('sites', {'name': _firstSiteName});
+  }
+
+  static Future<void> _upgradeToVersion9(Database db) async {
+    for (final statement in _version9Schema) {
+      await db.execute(statement);
+    }
+
+    // Lines imported before said in the note that the sheet had no date.
+    const marker = 'من غير تاريخ في الشيت';
+    await db.execute(
+      'UPDATE works SET blank = ?, '
+      "note = TRIM(REPLACE(REPLACE(note, ?, ''), ?, '')) "
+      'WHERE note LIKE ?',
+      ['date', ' - $marker', marker, '%$marker%'],
+    );
   }
 
   static Future<void> _insertDefaultCategories(Database db) async {

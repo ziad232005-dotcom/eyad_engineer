@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../utils/format.dart';
+import '../../../utils/mason.dart';
 import '../../../utils/retention.dart';
 import '../../../widgets/amount_card.dart';
 
@@ -18,8 +19,9 @@ class SummaryTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final totalWork = sumOf(works, 'total');
-    final totalPaid = sumOf(payments, 'amount');
+    final deductions = sheetDeductions(payments);
+    final totalWork = sumOf(works, 'total') - deductions;
+    final totalPaid = sumOf(payments, 'amount') - deductions;
     final held = heldRetention(works);
 
     return ListView(

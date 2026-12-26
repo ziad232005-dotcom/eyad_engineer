@@ -4,6 +4,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../security/permissions.dart';
 import '../utils/format.dart';
+import '../utils/mason.dart';
 import '../utils/stock.dart';
 import 'audit_log.dart';
 import 'database.dart';
@@ -99,7 +100,8 @@ class DataService {
   /// The delivery made by this line, if any, follows the new quantity and date.
   static Future<bool> updateWork(int id, Map data) async {
     _requireSource(data['source'] as String, Permission.editRecords);
-    final row = _workRow(data);
+    // Once edited, every cell of the line is shown.
+    final row = _workRow(data)..['blank'] = '';
 
     final db = await AppDatabase.instance;
     return db.transaction((txn) async {
@@ -163,7 +165,7 @@ class DataService {
 
   static Future<bool> updatePayment(int id, Map data) {
     Session.require(Permission.editRecords);
-    return _update('payments', id, Map<String, Object?>.from(data));
+    return _update('payments', id, {...data.cast(), 'blank': ''});
   }
 
   static Future<List<Map<String, Object?>>> getPayments() async {
@@ -220,7 +222,7 @@ class DataService {
     final expenses = await db.query('expenses');
 
     return [
-      ...payments,
+      ...payments.where((payment) => !isSheetDeduction(payment)),
       for (final expense in expenses)
         {...expense, 'source': expensesLabel, 'name': '-'},
     ]..sort((a, b) => (a['date'] as String).compareTo(b['date'] as String));
@@ -512,6 +514,31 @@ class DataService {
         'الخامة دي اتصرف منها من المخزن، امسح المنصرف الأول',
       );
     }
+  }
+
+  // What a thousand bricks take of each material.
+
+  static Future<Map<String, double>> getMix() async {
+    Session.require(Permission.recordWork);
+
+    final db = await AppDatabase.instance;
+    return {
+      for (final row in await db.query('mix'))
+        row['name'] as String: (row['qty'] as num).toDouble(),
+    };
+  }
+
+  static Future<void> saveMix(Map<String, double> mix) async {
+    Session.require(Permission.editRecords);
+
+    final db = await AppDatabase.instance;
+    await db.transaction((txn) async {
+      await txn.delete('mix');
+      for (final MapEntry(:key, :value) in mix.entries) {
+        await txn.insert('mix', {'name': key, 'qty': value});
+      }
+      await AuditLog.write(txn, 'تعديل خلطة الطوب', '$mix');
+    });
   }
 
   // Helpers

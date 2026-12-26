@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../security/permissions.dart';
 import '../services/data_service.dart';
 import '../utils/format.dart';
+import '../utils/mix.dart';
 import '../utils/parse_number.dart';
 import '../utils/stock.dart';
 import '../widgets/dialogs.dart';
@@ -28,6 +29,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
   ];
 
   List<Map<String, Object?>> _movements = [];
+  Map<String, double> _mix = {};
 
   @override
   void initState() {
@@ -37,8 +39,74 @@ class _MaterialsPageState extends State<MaterialsPage> {
 
   Future<void> _load() => guard(context, () async {
     final movements = await DataService.getMaterials();
-    if (mounted) setState(() => _movements = movements);
+    final mix = await DataService.getMix();
+    if (mounted) {
+      setState(() {
+        _movements = movements;
+        _mix = mix;
+      });
+    }
   });
+
+  Future<void> _editMix() async {
+    final values = await showFormPage(
+      context,
+      title: 'الألف طوبة بتاخد قد إيه',
+      fields: [
+        for (final name in mixMaterials)
+          FormFieldSpec(
+            '$name (${materialUnits[name]})',
+            initial: '${_mix[name] ?? ''}',
+          ),
+      ],
+    );
+    if (values == null || !mounted) return;
+
+    await guard(context, () async {
+      final mix = <String, double>{};
+      for (final (index, name) in mixMaterials.indexed) {
+        final text = values[index].trim();
+        if (text.isEmpty || text == '0') continue;
+        final qty = parsePositiveNumber(text);
+        if (qty == null) throw const DataError('اكتب رقم صحيح، أو سيبها فاضية');
+        mix[name] = qty;
+      }
+      await DataService.saveMix(mix);
+      await _load();
+    });
+  }
+
+  Widget _bricks() {
+    final stocks = stockBalances(_movements);
+    final bricks = bricksFrom(stocks, _mix);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            bricks == null
+                ? 'سجل الخلطة عشان يتحسب المخزن يعمل كام ألف طوبة'
+                : 'المخزن يعمل ${formatQuantity(bricks)} ألف طوبة',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          for (final MapEntry(:key, :value) in _mix.entries)
+            Text(
+              '$key تكفي '
+              '${formatQuantity(bricksFrom(stocks, {key: value})!)} ألف',
+            ),
+          if (Session.can(Permission.editRecords))
+            OutlinedButton(
+              onPressed: _editMix,
+              child: const Text('خلطة الألف طوبة'),
+            ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _move({required bool incoming}) async {
     final stocks = stockBalances(_movements).where((s) => s.qty > 0).toList();
@@ -140,6 +208,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
               ],
             ),
           ),
+          _bricks(),
           Expanded(
             child: RecordsTable(
               columns: const {

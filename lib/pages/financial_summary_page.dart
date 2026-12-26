@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/data_service.dart';
 import '../utils/date_range.dart';
 import '../utils/format.dart';
+import '../utils/mason.dart';
 import '../utils/monthly_totals.dart';
 import '../widgets/amount_card.dart';
 import '../widgets/date_range_filter.dart';
@@ -51,8 +52,11 @@ class _FinancialSummaryPageState extends State<FinancialSummaryPage> {
   }
 
   Widget _section(Source source) {
-    final total = _total(_works, 'total', source);
-    final paid = _total(_payments, 'amount', source);
+    final deductions = sheetDeductions(
+      _payments.where((row) => row['source'] == source.label && _inRange(row)),
+    );
+    final total = _total(_works, 'total', source) - deductions;
+    final paid = _total(_payments, 'amount', source) - deductions;
 
     return Card(
       child: ListTile(
@@ -74,7 +78,8 @@ class _FinancialSummaryPageState extends State<FinancialSummaryPage> {
         _total(_works, 'total', Source.companies) -
         _total(_works, 'total', Source.workers) -
         _total(_works, 'total', Source.suppliers) -
-        expenses;
+        expenses +
+        sheetDeductions(_payments.where(_inRange));
 
     return Scaffold(
       appBar: AppBar(title: const Text('الملخص المالي')),
@@ -87,7 +92,10 @@ class _FinancialSummaryPageState extends State<FinancialSummaryPage> {
           ),
           MonthlyChart(
             months: monthlyTotals(
-              payments: _payments,
+              payments: [
+                for (final row in _payments)
+                  if (!isSheetDeduction(row)) row,
+              ],
               expenses: _expenses,
               companySource: Source.companies.label,
               now: DateTime.now(),

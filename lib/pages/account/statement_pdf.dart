@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../../utils/crew.dart';
 import '../../utils/format.dart';
+import '../../utils/mason.dart';
 import '../../utils/retention.dart';
 import 'pdf_common.dart';
 
@@ -18,15 +19,19 @@ Future<Uint8List> buildStatement({
   String transferDetails = '',
   double openingBalance = 0,
   bool crew = false,
+  bool mason = false,
 }) async {
-  final total = sumOf(works, 'total');
-  final paid = sumOf(payments, 'amount');
+  final deductions = sheetDeductions(payments);
+  final total = sumOf(works, 'total') - deductions;
+  final paid = sumOf(payments, 'amount') - deductions;
   final held = heldRetention(works);
 
   final header = await documentHeader('كشف حساب');
   final document = await newDocument();
 
-  final worksTable = crew
+  final worksTable = mason
+      ? _masonWorks(works)
+      : crew
       ? rtlTable(
           crewColumns.values.toList(),
           [
@@ -56,18 +61,27 @@ Future<Uint8List> buildStatement({
               ],
           ],
         );
-  final paymentsTable = rtlTable(
-    ['التاريخ', 'الدفعة', 'الملاحظات'],
-    [
-      for (final payment in payments)
-        [
-          '${payment['date']}',
-          formatNumber(payment['amount'] as num),
-          '${payment['note']}',
-        ],
-    ],
-    flex: const [1.3, 1.2, 2],
-  );
+  final paymentsTable = mason
+      ? rtlTable(
+          masonPaymentColumns.values.toList(),
+          [
+            for (final row in masonPaymentRows(payments))
+              [for (final key in masonPaymentColumns.keys) _cell(row[key])],
+          ],
+          flex: const [0.5, 1.3, 1.2, 1.6],
+        )
+      : rtlTable(
+          ['التاريخ', 'الدفعة', 'الملاحظات'],
+          [
+            for (final payment in payments)
+              [
+                '${payment['date']}',
+                formatNumber(payment['amount'] as num),
+                '${payment['note']}',
+              ],
+          ],
+          flex: const [1.3, 1.2, 2],
+        );
 
   const rowHeight = 21.0;
   const restHeight = 320.0;
@@ -75,7 +89,7 @@ Future<Uint8List> buildStatement({
   // The work on the right and the payments beside it, as in the sheets.
   document.addPage(
     onePage(
-      minWidth: crew ? 820 : 640,
+      minWidth: crew || mason ? 820 : 640,
       height: restHeight + max(works.length, payments.length) * rowHeight,
       children: [
         header,
@@ -96,13 +110,18 @@ Future<Uint8List> buildStatement({
         pw.SizedBox(height: 12),
         if (crew)
           pw.Text('إجمالي الدقات بالألف : ${formatQuantity(crewShots(works))}'),
-        pw.Text('إجمالي الأعمال : ${formatNumber(total)}'),
-        pw.Text('إجمالي المدفوع : ${formatNumber(paid)}'),
+        pw.Text(
+          '${mason ? 'المستحق' : 'إجمالي الأعمال'} : ${formatNumber(total)}',
+        ),
+        pw.Text(
+          '${mason ? 'المدفوع' : 'إجمالي المدفوع'} : ${formatNumber(paid)}',
+        ),
         if (openingBalance != 0)
           pw.Text('رصيد افتتاحي : ${formatNumber(openingBalance)}'),
-        if (held != 0) pw.Text('ضمان أعمال محجوز : ${formatNumber(held)}'),
+        if (held != 0 || mason) pw.Text('ضمان أعمال : ${formatNumber(held)}'),
         pw.Text(
-          'المتبقي : ${formatNumber(openingBalance + total - paid - held)}',
+          '${mason ? 'الرصيد المتبقي' : 'المتبقي'} : '
+          '${formatNumber(openingBalance + total - paid - held)}',
         ),
         pw.SizedBox(height: 24),
         pw.Row(
@@ -118,6 +137,29 @@ Future<Uint8List> buildStatement({
   );
 
   return document.save();
+}
+
+pw.Widget _masonWorks(List<Map<String, Object?>> works) {
+  final rows = masonWorkRows(works);
+  // Some of the sheets have no date column for the work.
+  final columns = {...masonWorkColumns};
+  if (rows.every((row) => row['date'] == '')) columns.remove('date');
+
+  return rtlTable(
+    columns.values.toList(),
+    [
+      for (final row in rows) [for (final key in columns.keys) _cell(row[key])],
+    ],
+    flex: [
+      for (final key in columns.keys)
+        switch (key) {
+          'description' => 1.6,
+          'note' => 2,
+          'qty' => 0.7,
+          _ => 1.1,
+        },
+    ],
+  );
 }
 
 String _cell(Object? value) =>

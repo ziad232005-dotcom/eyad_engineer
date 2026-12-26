@@ -98,6 +98,7 @@ List<ImportedPerson> parseImportFile(
             if (row['admin_fee'] != null) 'admin_fee': number(row['admin_fee']),
             if (row['retention'] != null)
               'retention': positive(row['retention']),
+            if (row['blank'] != null) 'blank': text(row['blank']),
           },
         ),
         payments: rows(
@@ -106,6 +107,7 @@ List<ImportedPerson> parseImportFile(
             'date': date(row['date']),
             'amount': positive(row['amount']),
             'note': text(row['note']),
+            if (row['blank'] != null) 'blank': text(row['blank']),
           },
         ),
       ),

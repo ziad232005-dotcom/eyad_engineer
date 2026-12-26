@@ -7,6 +7,8 @@ import 'package:eyad_engineer/utils/due_dates.dart';
 import 'package:eyad_engineer/utils/date_range.dart';
 import 'package:eyad_engineer/utils/dues.dart';
 import 'package:eyad_engineer/utils/import_data.dart';
+import 'package:eyad_engineer/utils/mason.dart';
+import 'package:eyad_engineer/utils/mix.dart';
 import 'package:eyad_engineer/utils/monthly_totals.dart';
 import 'package:eyad_engineer/utils/parse_number.dart';
 import 'package:eyad_engineer/utils/payroll.dart';
@@ -244,5 +246,41 @@ void main() {
       date: '',
     );
     expect(service, null);
+  });
+
+  test('a sheet deduction is not money paid', () {
+    final payments = [
+      {'amount': 100.0, 'note': '', 'blank': 'date', 'date': '2026-01-01'},
+      {
+        'amount': 1750.0,
+        'note': 'خصم 1750 مكتوب في معادلة الرصيد في الشيت',
+        'date': '2026-01-01',
+      },
+    ];
+
+    expect(sheetDeductions(payments), 1750.0);
+    final rows = masonPaymentRows(payments);
+    expect(rows.length, 1);
+    expect(rows.first['date'], '');
+  });
+
+  test('what the sheet left empty stays empty', () {
+    final row = masonWorkRows([
+      {'date': '2026-01-01', 'qty': 1.0, 'price': 800.0, 'blank': 'qty,price'},
+    ]).first;
+
+    expect(row['qty'], '');
+    expect(row['price'], '');
+    expect(row['date'], '2026-01-01');
+  });
+
+  test('the material that runs out first decides the bricks', () {
+    const stocks = [
+      Stock('السن', 'متر مكعب', 30),
+      Stock('الرمل', 'متر مكعب', 10),
+    ];
+
+    expect(bricksFrom(stocks, {'السن': 1.5, 'الرمل': 1}), 10);
+    expect(bricksFrom(stocks, {}), null);
   });
 }

@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../services/data_service.dart';
+import '../../services/site_service.dart';
 import '../../utils/date_range.dart';
 import '../../utils/format.dart';
 import '../../widgets/date_range_filter.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/records_table.dart';
+import '../account/send_pdf.dart';
 import '../people/source.dart';
+import 'cash_pdf.dart';
 
 /// Money received from companies and paid to workers and suppliers.
 class CashBoxPage extends StatefulWidget {
@@ -61,7 +64,31 @@ class _CashBoxPageState extends State<CashBoxPage> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('الخزنة')),
+      appBar: AppBar(
+        title: const Text('الخزنة'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.send),
+            tooltip: 'إرسال واتساب',
+            onPressed: visible.isEmpty
+                ? null
+                : () => sendPdfOnWhatsApp(
+                    context,
+                    message:
+                        'كشف خزنة موقع ${SiteService.currentName} '
+                        'بتاريخ ${today()}\n'
+                        'الرصيد: ${formatNumber(income - expenses)}',
+                    fileName:
+                        'كشف الخزنة ${SiteService.currentName} ${today()}',
+                    pdf: () => buildCashPdf(
+                      visible,
+                      income: income,
+                      expenses: expenses,
+                    ),
+                  ),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           DateRangeFilter(

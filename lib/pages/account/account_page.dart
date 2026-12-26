@@ -7,6 +7,7 @@ import '../../services/data_service.dart';
 import '../../services/whatsapp_service.dart';
 import '../../utils/crew.dart';
 import '../../utils/format.dart';
+import '../../utils/mason.dart';
 import '../../utils/parse_number.dart';
 import '../../utils/retention.dart';
 import '../../utils/whatsapp_number.dart';
@@ -44,6 +45,7 @@ class _AccountPageState extends State<AccountPage> {
   String _category = '';
 
   bool get _isCrew => _category == crewCategory;
+  bool get _isMason => _category == masonCategory;
 
   bool get _seesPayments => Session.can(Permission.recordPayments);
   bool get _canEdit => Session.can(Permission.editRecords);
@@ -226,6 +228,7 @@ class _AccountPageState extends State<AccountPage> {
     transferDetails: transferDetails(_person),
     openingBalance: _openingBalance,
     crew: _isCrew,
+    mason: _isMason,
   );
 
   Future<void> _print() =>
@@ -273,6 +276,7 @@ class _AccountPageState extends State<AccountPage> {
         WorkTab(
           works: _works,
           crew: _isCrew,
+          mason: _isMason,
           onAdd: _isCrew ? _saveCrewWork : _saveWork,
           onAddItem: _isCrew ? _saveWork : null,
           onRelease: _canEdit && heldRetention(_works) != 0
@@ -286,6 +290,7 @@ class _AccountPageState extends State<AccountPage> {
         if (_seesPayments) ...[
           PaymentsTab(
             payments: _payments,
+            mason: _isMason,
             onAdd: _savePayment,
             onReceipt: (row) => handleReceipt(
               context,
@@ -334,8 +339,8 @@ class _AccountPageState extends State<AccountPage> {
               if (_seesPayments)
                 AccountTotals(
                   source: widget.source,
-                  work: sumOf(_works, 'total'),
-                  paid: sumOf(_payments, 'amount'),
+                  work: sumOf(_works, 'total') - sheetDeductions(_payments),
+                  paid: sumOf(_payments, 'amount') - sheetDeductions(_payments),
                   openingBalance: _openingBalance,
                   held: heldRetention(_works),
                 ),
