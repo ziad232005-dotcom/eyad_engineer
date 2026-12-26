@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../security/permissions.dart';
+import '../utils/format.dart';
 import '../utils/stock.dart';
 import 'audit_log.dart';
 import 'database.dart';
@@ -81,20 +82,61 @@ class DataService {
 
   // Works
 
-  static Future<bool> addWork(Map data) {
+  /// A material delivered by a supplier also goes into the store.
+  static Future<bool> addWork(Map data) async {
     _requireSource(data['source'] as String, Permission.recordWork);
-    return _insert('works', _workRow(data));
+    final row = _workRow(data);
+
+    final db = await AppDatabase.instance;
+    await db.transaction((txn) async {
+      final id = await txn.insert('works', row);
+      await AuditLog.write(txn, 'إضافة', 'works #$id $row');
+      await _addToStock(txn, id, row);
+    });
+    return true;
   }
 
-  static Future<bool> updateWork(int id, Map data) {
+  /// The delivery made by this line, if any, follows the new quantity and date.
+  static Future<bool> updateWork(int id, Map data) async {
     _requireSource(data['source'] as String, Permission.editRecords);
-    return _update('works', id, _workRow(data));
+    final row = _workRow(data);
+
+    final db = await AppDatabase.instance;
+    return db.transaction((txn) async {
+      final before = await txn.query('works', where: 'id = ?', whereArgs: [id]);
+      if (before.isEmpty) return false;
+
+      await txn.update('works', row, where: 'id = ?', whereArgs: [id]);
+      await txn.update(
+        'materials',
+        {'qty': row['qty'], if (row['date'] != null) 'date': row['date']},
+        where: 'work_id = ?',
+        whereArgs: [id],
+      );
+      await _requireDelivered(txn);
+      await AuditLog.write(txn, 'تعديل', 'works #$id ${before.first} -> $row');
+      return true;
+    });
   }
 
   static Future<List<Map<String, Object?>>> getWorks() =>
       _getRecords('works', Permission.recordWork);
 
-  static Future<bool> deleteWork(int id) => _delete('works', id);
+  static Future<bool> deleteWork(int id) async {
+    Session.require(Permission.deleteRecords);
+
+    final db = await AppDatabase.instance;
+    return db.transaction((txn) async {
+      final before = await txn.query('works', where: 'id = ?', whereArgs: [id]);
+      if (before.isEmpty) return false;
+
+      await txn.delete('works', where: 'id = ?', whereArgs: [id]);
+      await txn.delete('materials', where: 'work_id = ?', whereArgs: [id]);
+      await _requireDelivered(txn);
+      await AuditLog.write(txn, 'حذف', 'works #$id ${before.first}');
+      return true;
+    });
+  }
 
   /// Makes everything held on this person due.
   static Future<void> releaseRetention(String source, String name) async {
@@ -422,6 +464,9 @@ class DataService {
 
     final db = await AppDatabase.instance;
     final rows = await db.query('materials');
+    if (rows.any((row) => row['id'] == id && row['work_id'] != null)) {
+      throw const DataError('الوارد ده من حساب مورد، امسحه من حسابه');
+    }
     _requireStock([
       for (final row in rows)
         if (row['id'] != id) row,
@@ -432,6 +477,40 @@ class DataService {
   static void _requireStock(List<Map<String, Object?>> movements) {
     if (stockBalances(movements).any((stock) => stock.qty < -0.0001)) {
       throw const DataError('الكمية في المخزن مش كفاية');
+    }
+  }
+
+  static Future<void> _addToStock(
+    DatabaseExecutor db,
+    int workId,
+    Map<String, Object?> work,
+  ) async {
+    if (work['source'] != 'موردين') return;
+
+    final suppliers = await db.query(
+      'suppliers',
+      where: 'name = ?',
+      whereArgs: [work['name']],
+      limit: 1,
+    );
+    if (suppliers.isEmpty) return;
+
+    final entry = stockEntry(
+      category: suppliers.first['category'] as String,
+      work: work,
+      workId: workId,
+      date: work['date'] as String? ?? today(),
+    );
+    if (entry != null) await db.insert('materials', entry);
+  }
+
+  /// Refuses a change to a delivery that was already taken out of the store.
+  static Future<void> _requireDelivered(DatabaseExecutor db) async {
+    final movements = await db.query('materials');
+    if (stockBalances(movements).any((stock) => stock.qty < -0.0001)) {
+      throw const DataError(
+        'الخامة دي اتصرف منها من المخزن، امسح المنصرف الأول',
+      );
     }
   }
 

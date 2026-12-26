@@ -17,7 +17,15 @@ class MaterialsPage extends StatefulWidget {
 }
 
 class _MaterialsPageState extends State<MaterialsPage> {
-  static const _units = ['قطعة', 'شيكارة', 'طن', 'متر', 'متر مكعب', 'نقلة'];
+  static const _units = [
+    'قطعة',
+    'شيكارة',
+    'طن',
+    'متر',
+    'متر مكعب',
+    'نقلة',
+    'ألف طوبة',
+  ];
 
   List<Map<String, Object?>> _movements = [];
 

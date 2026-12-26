@@ -223,4 +223,26 @@ void main() {
     expect(dues.first.owedToUs, true);
     expect(dues.last.owedToUs, false);
   });
+
+  test('a supplier delivery of a material goes into the store', () {
+    final work = {'name': 'حسين سن', 'qty': 65.0};
+    final entry = stockEntry(
+      category: 'السن',
+      work: work,
+      workId: 7,
+      date: '2026-12-26',
+    );
+
+    expect(entry?['name'], 'السن');
+    expect(entry?['unit'], 'متر مكعب');
+    expect(entry?['qty'], 65.0);
+    expect(entry?['work_id'], 7);
+    final service = stockEntry(
+      category: 'اللودر',
+      work: work,
+      workId: 8,
+      date: '',
+    );
+    expect(service, null);
+  });
 }

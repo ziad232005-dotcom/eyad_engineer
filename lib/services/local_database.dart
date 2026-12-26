@@ -5,7 +5,7 @@ import '../utils/retention.dart';
 
 /// Opens the encrypted local database and creates its tables on first run.
 class LocalDatabase {
-  static const _version = 7;
+  static const _version = 8;
 
   static const _now = "TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))";
   static const _today = "TEXT NOT NULL DEFAULT (date('now', 'localtime'))";
@@ -168,6 +168,10 @@ class LocalDatabase {
     )
   ''';
 
+  // Added in version 8. The supplier's work line a delivery came from.
+  static const _version8Schema =
+      'ALTER TABLE materials ADD COLUMN work_id INTEGER';
+
   /// The site the records entered before version 7 belong to.
   static const _firstSiteName = 'أكتوبر غرب المطار';
 
@@ -190,6 +194,7 @@ class LocalDatabase {
           await _upgradeToVersion5(db);
           await _upgradeToVersion6(db);
           await _upgradeToVersion7(db);
+          await db.execute(_version8Schema);
           await _insertDefaultCategories(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
@@ -199,6 +204,7 @@ class LocalDatabase {
           if (oldVersion < 5) await _upgradeToVersion5(db);
           if (oldVersion < 6) await _upgradeToVersion6(db);
           if (oldVersion < 7) await _upgradeToVersion7(db);
+          if (oldVersion < 8) await db.execute(_version8Schema);
         },
       ),
     );
