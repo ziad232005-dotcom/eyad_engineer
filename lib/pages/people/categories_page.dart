@@ -31,7 +31,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
   });
 
   Future<void> _add() async {
-    final values = await showFormDialog(
+    final values = await showFormPage(
       context,
       title: 'إضافة قسم',
       fields: const [FormFieldSpec('اسم القسم')],

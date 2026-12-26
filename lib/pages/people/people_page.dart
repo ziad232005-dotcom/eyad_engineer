@@ -44,7 +44,7 @@ class _PeoplePageState extends State<PeoplePage> {
   });
 
   Future<void> _add() async {
-    final values = await showFormDialog(
+    final values = await showFormPage(
       context,
       title: 'إضافة',
       fields: const [FormFieldSpec('الاسم')],
@@ -67,7 +67,7 @@ class _PeoplePageState extends State<PeoplePage> {
   }
 
   Future<void> _rename(Map<String, Object?> person) async {
-    final values = await showFormDialog(
+    final values = await showFormPage(
       context,
       title: 'تعديل الاسم',
       fields: [FormFieldSpec('الاسم', initial: person['name'] as String)],

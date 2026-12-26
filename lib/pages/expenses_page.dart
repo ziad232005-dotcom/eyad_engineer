@@ -38,7 +38,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
   });
 
   Future<void> _save([Map<String, Object?>? existing]) async {
-    final values = await showFormDialog(
+    final values = await showFormPage(
       context,
       title: existing == null ? 'إضافة مصروف' : 'تعديل مصروف',
       fields: [

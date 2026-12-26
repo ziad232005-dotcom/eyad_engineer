@@ -87,7 +87,7 @@ class _AccountPageState extends State<AccountPage> {
   });
 
   Future<void> _saveWork([Map<String, Object?>? existing]) async {
-    final values = await showFormDialog(
+    final values = await showFormPage(
       context,
       title: existing == null ? 'إضافة شغل' : 'تعديل شغل',
       fields: [
@@ -162,7 +162,7 @@ class _AccountPageState extends State<AccountPage> {
       row['factor'] == null ? _saveWork(row) : _saveCrewWork(row);
 
   Future<void> _savePayment([Map<String, Object?>? existing]) async {
-    final values = await showFormDialog(
+    final values = await showFormPage(
       context,
       title: existing == null ? 'تسجيل دفعة' : 'تعديل دفعة',
       fields: [

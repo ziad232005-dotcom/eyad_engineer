@@ -21,7 +21,7 @@ Future<void> handleReceipt(
   required Map<String, Object?>? person,
   required Map<String, Object?> payment,
 }) async {
-  final choice = await showFormDialog(
+  final choice = await showFormPage(
     context,
     title: 'إيصال الدفعة',
     fields: const [

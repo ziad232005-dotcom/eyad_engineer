@@ -17,7 +17,7 @@ Future<bool> editAccount(
   final isWorker = source == Source.workers;
   final isCompany = source == Source.companies;
 
-  final values = await showFormDialog(
+  final values = await showFormPage(
     context,
     title: 'بيانات الحساب',
     fields: [

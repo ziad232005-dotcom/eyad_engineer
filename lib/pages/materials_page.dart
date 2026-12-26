@@ -47,7 +47,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
       return;
     }
 
-    final values = await showFormDialog(
+    final values = await showFormPage(
       context,
       title: incoming ? 'وارد للمخزن' : 'منصرف من المخزن',
       fields: [

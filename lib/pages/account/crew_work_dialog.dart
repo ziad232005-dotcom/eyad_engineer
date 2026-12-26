@@ -14,7 +14,7 @@ Future<Map<String, Object?>?> showCrewWorkDialog(
   required List<Map<String, Object?>> projects,
   Map<String, Object?>? existing,
 }) async {
-  final values = await showFormDialog(
+  final values = await showFormPage(
     context,
     title: existing == null ? 'إضافة دقات' : 'تعديل دقات',
     fields: [

@@ -44,7 +44,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
   });
 
   Future<void> _add() async {
-    final values = await showFormDialog(
+    final values = await showFormPage(
       context,
       title: 'موقع جديد',
       fields: const [FormFieldSpec('اسم الموقع')],
@@ -59,7 +59,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
   }
 
   Future<void> _rename(Map<String, Object?> project) async {
-    final values = await showFormDialog(
+    final values = await showFormPage(
       context,
       title: 'تعديل الموقع',
       fields: [

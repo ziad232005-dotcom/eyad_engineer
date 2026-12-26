@@ -48,7 +48,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _changePassword() async {
-    final values = await showFormDialog(
+    final values = await showFormPage(
       context,
       title: 'تغيير كلمة المرور',
       fields: const [

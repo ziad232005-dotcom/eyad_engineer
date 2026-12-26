@@ -44,7 +44,7 @@ class _AdminPageState extends State<AdminPage> {
   });
 
   Future<void> _addUser(Role role) async {
-    final values = await showFormDialog(
+    final values = await showFormPage(
       context,
       title: 'إضافة ${role.label}',
       fields: const [
@@ -61,7 +61,7 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   Future<void> _resetPassword(AppUser user) async {
-    final values = await showFormDialog(
+    final values = await showFormPage(
       context,
       title: 'كلمة مرور جديدة: ${user.username}',
       fields: const [FormFieldSpec('كلمة المرور', obscure: true)],
@@ -84,7 +84,7 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   Future<void> _backup() async {
-    final values = await showFormDialog(
+    final values = await showFormPage(
       context,
       title: 'نسخة احتياطية',
       fields: const [FormFieldSpec('كلمة مرور للنسخة', obscure: true)],
@@ -101,7 +101,7 @@ class _AdminPageState extends State<AdminPage> {
   Future<void> _setAutomatic(bool enabled) async {
     String? password;
     if (enabled) {
-      final values = await showFormDialog(
+      final values = await showFormPage(
         context,
         title: 'النسخ التلقائي',
         fields: const [FormFieldSpec('كلمة مرور للنسخ', obscure: true)],
@@ -126,7 +126,7 @@ class _AdminPageState extends State<AdminPage> {
       return;
     }
 
-    final values = await showFormDialog(
+    final values = await showFormPage(
       context,
       title: 'استرجاع نسخة (هتستبدل البيانات الحالية)',
       fields: [

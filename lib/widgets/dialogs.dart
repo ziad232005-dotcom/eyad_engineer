@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'page_header.dart';
+
 /// Asks the user to confirm a deletion. Returns false if dismissed.
 Future<bool> confirmDelete(BuildContext context) async {
   final confirmed = await showDialog<bool>(
@@ -57,29 +59,31 @@ class FormFieldSpec {
   final Map<String, String>? choices;
 }
 
-/// A small form. Returns the entered values, or null if cancelled.
-Future<List<String>?> showFormDialog(
+/// A full page of fields. Returns the entered values, or null if cancelled.
+Future<List<String>?> showFormPage(
   BuildContext context, {
   required String title,
   required List<FormFieldSpec> fields,
 }) {
-  return showDialog<List<String>>(
-    context: context,
-    builder: (_) => _FormDialog(title: title, fields: fields),
+  return Navigator.push(
+    context,
+    MaterialPageRoute<List<String>>(
+      builder: (_) => _FormPage(title: title, fields: fields),
+    ),
   );
 }
 
-class _FormDialog extends StatefulWidget {
-  const _FormDialog({required this.title, required this.fields});
+class _FormPage extends StatefulWidget {
+  const _FormPage({required this.title, required this.fields});
 
   final String title;
   final List<FormFieldSpec> fields;
 
   @override
-  State<_FormDialog> createState() => _FormDialogState();
+  State<_FormPage> createState() => _FormPageState();
 }
 
-class _FormDialogState extends State<_FormDialog> {
+class _FormPageState extends State<_FormPage> {
   late final _controllers = [
     for (final field in widget.fields)
       TextEditingController(text: field.initial),
@@ -149,26 +153,40 @@ class _FormDialogState extends State<_FormDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.title),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    return Scaffold(
+      body: ListView(
+        padding: const EdgeInsets.all(28),
+        children: [
+          PageHeader(title: widget.title),
+          const SizedBox(height: 24),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: _form(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _form() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        for (var i = 0; i < widget.fields.length; i++) _input(i),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          spacing: 12,
           children: [
-            for (var i = 0; i < widget.fields.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: _input(i),
-              ),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('إلغاء'),
+            ),
+            ElevatedButton(onPressed: _submit, child: const Text('حفظ')),
           ],
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('إلغاء'),
-        ),
-        ElevatedButton(onPressed: _submit, child: const Text('حفظ')),
       ],
     );
   }
