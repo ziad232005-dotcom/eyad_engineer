@@ -22,9 +22,9 @@ Future<Uint8List> buildPayrollPdf(List<PayrollLine> lines) async {
         pw.Text('التاريخ : ${today()}'),
         pw.SizedBox(height: 12),
         rtlTable(
-          payrollHeaders,
+          payrollHeaders(lines),
           payrollRows(lines),
-          flex: const [2.2, 1.2, 1.5, 2],
+          flex: [2.2, 1.2, 1.5, if (holdsRetention(lines)) 1.5, 2],
           cellHeight: 28,
         ),
       ],

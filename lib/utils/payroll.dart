@@ -63,16 +63,40 @@ List<PayrollLine> buildPayroll({
   });
 }
 
+/// Whether the sheet needs its retention column, beside the amounts.
+bool holdsRetention(List<PayrollLine> lines) =>
+    lines.any((line) => line.held != 0);
+
+List<String> payrollHeaders(List<PayrollLine> lines) => [
+  'الاسم',
+  'النوع',
+  'المتبقي',
+  if (holdsRetention(lines)) 'ضمان أعمال',
+  '',
+];
+
 /// The table rows as text, ending with the grand total. The amount is what is
 /// still owed, and the last column is left empty to be written by hand.
 List<List<String>> payrollRows(List<PayrollLine> lines) {
+  final holds = holdsRetention(lines);
   final grandTotal = lines.fold(0.0, (sum, line) => sum + line.remaining);
+  final grandHeld = lines.fold(0.0, (sum, line) => sum + line.held);
 
   return [
     for (final line in lines)
-      [line.name, line.source, formatNumber(line.remaining), ''],
-    ['الإجمالي الكلي', '', formatNumber(grandTotal), ''],
+      [
+        line.name,
+        line.source,
+        formatNumber(line.remaining),
+        if (holds) line.held == 0 ? '' : formatNumber(line.held),
+        '',
+      ],
+    [
+      'الإجمالي الكلي',
+      '',
+      formatNumber(grandTotal),
+      if (holds) formatNumber(grandHeld),
+      '',
+    ],
   ];
 }
-
-const payrollHeaders = ['الاسم', 'النوع', 'الإجمالي', ''];

@@ -12,7 +12,8 @@ class Due {
 bool isDue(String dueDate, String today) =>
     dueDate.isNotEmpty && dueDate.compareTo(today) <= 0;
 
-/// Balances from work and payments, largest first.
+/// Balances from work and payments, largest first. Retention is not due yet,
+/// so it is left out.
 ///
 /// A company owes us for unpaid work, while we owe workers and suppliers.
 /// Paying more than the work is worth reverses the direction.
@@ -29,7 +30,7 @@ List<Due> calculateDues(
   }
 
   for (final work in works) {
-    add(work, work['total'] as num);
+    add(work, (work['total'] as num) - (work['retention'] as num? ?? 0));
   }
   for (final payment in payments) {
     add(payment, -(payment['amount'] as num));

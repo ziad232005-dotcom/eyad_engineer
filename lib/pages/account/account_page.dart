@@ -346,6 +346,7 @@ class _AccountPageState extends State<AccountPage> {
                   paid: sumOf(_payments, 'amount') - sheetDeductions(_payments),
                   openingBalance: _openingBalance,
                   held: heldRetention(_works),
+                  showHeld: _isMason,
                 ),
               TabBar(
                 isScrollable: true,

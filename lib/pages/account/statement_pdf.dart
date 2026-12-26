@@ -118,10 +118,17 @@ Future<Uint8List> buildStatement({
         ),
         if (openingBalance != 0)
           pw.Text('رصيد افتتاحي : ${formatNumber(openingBalance)}'),
-        if (held != 0 || mason) pw.Text('ضمان أعمال : ${formatNumber(held)}'),
-        pw.Text(
-          '${mason ? 'الرصيد المتبقي' : 'المتبقي'} : '
-          '${formatNumber(openingBalance + total - paid - held)}',
+        pw.Row(
+          children: [
+            pw.Text(
+              '${mason ? 'الرصيد المتبقي' : 'المتبقي'} : '
+              '${formatNumber(openingBalance + total - paid - held)}',
+            ),
+            if (held != 0 || mason) ...[
+              pw.SizedBox(width: 40),
+              pw.Text('ضمان أعمال : ${formatNumber(held)}'),
+            ],
+          ],
         ),
         pw.SizedBox(height: 24),
         pw.Row(

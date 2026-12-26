@@ -101,12 +101,15 @@ class _PayrollPageState extends State<PayrollPage> {
     const bold = TextStyle(fontWeight: FontWeight.bold, fontSize: 18);
     final sheet = _sheet;
     final total = sheet.fold(0.0, (sum, line) => sum + line.remaining);
+    final holds = holdsRetention(sheet);
+    final held = sheet.fold(0.0, (sum, line) => sum + line.held);
 
     return Panel(
       child: SimpleTable(
-        headers: const [...payrollHeaders, 'التحكم'],
+        headers: [...payrollHeaders(sheet), 'التحكم'],
         columnLines: true,
-        columnWidths: const {3: FlexColumnWidth(1.6)},
+        // The empty column to write in is the wide one.
+        columnWidths: {holds ? 4 : 3: const FlexColumnWidth(1.6)},
         rows: [
           for (final line in sheet)
             [
@@ -117,6 +120,8 @@ class _PayrollPageState extends State<PayrollPage> {
               ),
               Text(line.source),
               Text('${formatNumber(line.remaining)} ج.م'),
+              if (holds)
+                Text(line.held == 0 ? '' : '${formatNumber(line.held)} ج.م'),
               const SizedBox.shrink(),
               Row(
                 children: [
@@ -141,6 +146,7 @@ class _PayrollPageState extends State<PayrollPage> {
             '${formatNumber(total)} ج.م',
             style: bold.copyWith(color: AppColors.goldLight),
           ),
+          if (holds) Text('${formatNumber(held)} ج.م', style: bold),
           const SizedBox.shrink(),
           const SizedBox.shrink(),
         ],

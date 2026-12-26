@@ -14,6 +14,7 @@ class AccountTotals extends StatelessWidget {
     required this.paid,
     required this.openingBalance,
     this.held = 0,
+    this.showHeld = false,
   });
 
   final Source source;
@@ -21,6 +22,9 @@ class AccountTotals extends StatelessWidget {
   final double paid;
   final double openingBalance;
   final double held;
+
+  /// Shows the retention even when nothing is held.
+  final bool showHeld;
 
   @override
   Widget build(BuildContext context) {
@@ -44,17 +48,17 @@ class AccountTotals extends StatelessWidget {
           value: '${formatNumber(paid)} ج.م',
           color: AppColors.positive,
         ),
-        if (held != 0)
-          StatTile(
-            title: 'ضمان أعمال محجوز',
-            value: '${formatNumber(held)} ج.م',
-          ),
         StatTile(
           title: owedLabel,
           value: '${formatNumber(remaining)} ج.م',
           color: AppColors.goldLight,
           highlighted: true,
         ),
+        if (held != 0 || showHeld)
+          StatTile(
+            title: 'ضمان أعمال محجوز',
+            value: '${formatNumber(held)} ج.م',
+          ),
       ],
     );
   }

@@ -166,6 +166,18 @@ void main() {
     );
 
     expect(lines.single.remaining, 400);
+    expect(payrollHeaders(lines)[3], 'ضمان أعمال');
+    expect(payrollRows(lines).first[3], '100');
+    final dues = calculateDues(
+      [
+        {'name': 'a', 'source': 'w', 'total': 1000.0, 'retention': 100.0},
+      ],
+      [
+        {'name': 'a', 'source': 'w', 'amount': 500.0},
+      ],
+      companySource: 'c',
+    );
+    expect(dues.single.amount, 400);
     expect(retentionAmount(41000, 30), 12300);
     expect(retentionPercent({'retention': 12300.0, 'total': 41000.0}), '30');
     expect(retentionFromNote('الاخضر - ضمان أعمال 3800')!['note'], 'الاخضر');

@@ -5,6 +5,7 @@ import '../utils/date_range.dart';
 import '../utils/format.dart';
 import '../utils/mason.dart';
 import '../utils/monthly_totals.dart';
+import '../utils/retention.dart';
 import '../widgets/amount_card.dart';
 import '../widgets/date_range_filter.dart';
 import '../widgets/monthly_chart.dart';
@@ -58,13 +59,18 @@ class _FinancialSummaryPageState extends State<FinancialSummaryPage> {
     final total = _total(_works, 'total', source) - deductions;
     final paid = _total(_payments, 'amount', source) - deductions;
 
+    final held = heldRetention(
+      _works.where((row) => row['source'] == source.label && _inRange(row)),
+    );
+
     return Card(
       child: ListTile(
         title: Text(source.title, style: const TextStyle(fontSize: 20)),
         subtitle: Text(
           'الإجمالي: ${formatNumber(total)}\n'
           'المدفوع: ${formatNumber(paid)}\n'
-          'المتبقي: ${formatNumber(total - paid)}',
+          'المتبقي: ${formatNumber(total - paid - held)}'
+          '${held == 0 ? '' : '\nضمان أعمال: ${formatNumber(held)}'}',
         ),
       ),
     );
