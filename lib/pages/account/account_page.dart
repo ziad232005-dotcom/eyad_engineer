@@ -96,9 +96,9 @@ class _AccountPageState extends State<AccountPage> {
           initial: '${existing?['date'] ?? today()}',
         ),
         FormFieldSpec.choice(
-          'المشروع',
+          'الموقع',
           choices: projectChoices(_projects),
-          initial: '${existing?['project_id'] ?? ''}',
+          initial: initialProject(_projects, existing),
         ),
         FormFieldSpec('البيان', initial: '${existing?['description'] ?? ''}'),
         FormFieldSpec('الكمية', initial: '${existing?['qty'] ?? ''}'),
@@ -171,9 +171,9 @@ class _AccountPageState extends State<AccountPage> {
           initial: '${existing?['date'] ?? today()}',
         ),
         FormFieldSpec.choice(
-          'المشروع',
+          'الموقع',
           choices: projectChoices(_projects),
-          initial: '${existing?['project_id'] ?? ''}',
+          initial: initialProject(_projects, existing),
         ),
         FormFieldSpec('المبلغ', initial: '${existing?['amount'] ?? ''}'),
         FormFieldSpec('ملاحظات', initial: '${existing?['note'] ?? ''}'),

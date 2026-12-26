@@ -237,7 +237,7 @@ class DataService {
       whereArgs: [name],
       limit: 1,
     );
-    if (existing.isNotEmpty) throw const DataError('المشروع ده موجود بالفعل');
+    if (existing.isNotEmpty) throw const DataError('الموقع ده موجود بالفعل');
 
     return _insert('projects', {'name': name});
   }
@@ -254,7 +254,7 @@ class DataService {
         limit: 1,
       );
       if (linked.isNotEmpty) {
-        throw const DataError('المشروع عليه حسابات، مينفعش يتحذف');
+        throw const DataError('الموقع عليه حسابات، مينفعش يتحذف');
       }
     }
 
@@ -273,7 +273,7 @@ class DataService {
       await _requireFreeName(txn, 'projects', name, id);
       final changes = {'name': name, 'budget': budget};
       await txn.update('projects', changes, where: 'id = ?', whereArgs: [id]);
-      await AuditLog.write(txn, 'تعديل مشروع', '#$id $changes');
+      await AuditLog.write(txn, 'تعديل موقع', '#$id $changes');
     });
   }
 

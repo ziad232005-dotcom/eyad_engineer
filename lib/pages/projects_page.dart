@@ -6,6 +6,7 @@ import '../utils/format.dart';
 import '../utils/parse_number.dart';
 import '../widgets/dialogs.dart';
 import 'people/source.dart';
+import 'site_page.dart';
 
 /// Profit or loss of every project.
 class ProjectsPage extends StatefulWidget {
@@ -45,8 +46,8 @@ class _ProjectsPageState extends State<ProjectsPage> {
   Future<void> _add() async {
     final values = await showFormDialog(
       context,
-      title: 'مشروع جديد',
-      fields: const [FormFieldSpec('اسم المشروع')],
+      title: 'موقع جديد',
+      fields: const [FormFieldSpec('اسم الموقع')],
     );
     final name = values?.first.trim() ?? '';
     if (name.isEmpty || !mounted) return;
@@ -60,7 +61,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
   Future<void> _rename(Map<String, Object?> project) async {
     final values = await showFormDialog(
       context,
-      title: 'تعديل المشروع',
+      title: 'تعديل الموقع',
       fields: [
         FormFieldSpec('الاسم', initial: project['name'] as String),
         FormFieldSpec(
@@ -95,6 +96,17 @@ class _ProjectsPageState extends State<ProjectsPage> {
     });
   }
 
+  Future<void> _open(Map<String, Object?> project) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            SitePage(id: project['id']!, name: project['name'] as String),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
   Widget _card(Map<String, Object?> project) {
     final id = project['id'];
     bool ofProject(Map<String, Object?> row) => row['project_id'] == id;
@@ -121,6 +133,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
 
     return Card(
       child: ListTile(
+        onTap: () => _open(project),
         title: Text(
           project['name'] as String,
           style: const TextStyle(fontSize: 20),
@@ -181,7 +194,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('المشاريع'),
+        title: const Text('المواقع'),
         actions: [
           if (Session.can(Permission.manageLists))
             IconButton(icon: const Icon(Icons.add), onPressed: _add),

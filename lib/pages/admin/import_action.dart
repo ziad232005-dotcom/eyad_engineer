@@ -40,6 +40,8 @@ Future<bool> _confirm(
 ) async {
   final fresh = people.where((person) => !existing.contains(person.name));
 
+  final hasSite = people.any((person) => person.site != null);
+
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
@@ -55,9 +57,10 @@ Future<bool> _confirm(
                 title: Text('${person.name} (${person.source})'),
                 subtitle: Text(
                   existing.contains(person.name)
-                      ? 'موجود بالفعل، مش هيتضاف'
+                      ? 'موجود بالفعل، مش هيتضاف تاني'
                       : 'شغل: ${person.works.length}  |  '
-                            'دفعات: ${person.payments.length}',
+                            'دفعات: ${person.payments.length}'
+                            '${person.site == null ? '' : '  |  ${person.site}'}',
                 ),
                 trailing: Text(formatNumber(person.balance)),
               ),
@@ -70,7 +73,9 @@ Future<bool> _confirm(
           child: const Text('إلغاء'),
         ),
         ElevatedButton(
-          onPressed: fresh.isEmpty ? null : () => Navigator.pop(context, true),
+          onPressed: fresh.isEmpty && !hasSite
+              ? null
+              : () => Navigator.pop(context, true),
           child: const Text('استيراد'),
         ),
       ],

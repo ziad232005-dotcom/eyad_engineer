@@ -20,9 +20,9 @@ Future<Map<String, Object?>?> showCrewWorkDialog(
     fields: [
       FormFieldSpec.date('التاريخ', initial: '${existing?['date'] ?? today()}'),
       FormFieldSpec.choice(
-        'المشروع',
+        'الموقع',
         choices: projectChoices(projects),
-        initial: '${existing?['project_id'] ?? ''}',
+        initial: initialProject(projects, existing),
       ),
       FormFieldSpec('عدد الدقات بالألف', initial: '${existing?['qty'] ?? ''}'),
       FormFieldSpec(

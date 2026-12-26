@@ -52,7 +52,7 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
         tile('الموردين', data.suppliers),
         if (data.companies != null) tile('الشركات', data.companies!),
-        if (data.projects != null) tile('المشاريع', data.projects!),
+        if (data.projects != null) tile('المواقع', data.projects!),
       ],
     );
   }

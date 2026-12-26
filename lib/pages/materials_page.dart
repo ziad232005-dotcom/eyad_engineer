@@ -52,7 +52,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
       title: incoming ? 'وارد للمخزن' : 'منصرف من المخزن',
       fields: [
         FormFieldSpec.date('التاريخ', initial: today()),
-        FormFieldSpec.choice('المشروع', choices: projectChoices(_projects)),
+        FormFieldSpec.choice('الموقع', choices: projectChoices(_projects)),
         if (incoming) ...[
           const FormFieldSpec('اسم الخامة'),
           FormFieldSpec.choice(
@@ -150,7 +150,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
                 'name': 'الخامة',
                 'qty': 'الكمية',
                 'unit': 'الوحدة',
-                'project': 'المشروع',
+                'project': 'الموقع',
                 'note': 'ملاحظات',
               },
               rows: rows,

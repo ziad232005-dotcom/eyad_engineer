@@ -11,6 +11,7 @@ import 'package:eyad_engineer/utils/monthly_totals.dart';
 import 'package:eyad_engineer/utils/parse_number.dart';
 import 'package:eyad_engineer/utils/payroll.dart';
 import 'package:eyad_engineer/utils/retention.dart';
+import 'package:eyad_engineer/utils/site_totals.dart';
 import 'package:eyad_engineer/utils/stock.dart';
 import 'package:eyad_engineer/utils/whatsapp_number.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -168,6 +169,24 @@ void main() {
     expect(retentionPercent({'retention': 12300.0, 'total': 41000.0}), '30');
     expect(retentionFromNote('الاخضر - ضمان أعمال 3800')!['note'], 'الاخضر');
     expect(retentionFromNote('سلفه'), null);
+  });
+
+  test('a site shows only its own records', () {
+    final lines = buildSiteLines(
+      projectId: 1,
+      works: [
+        {'name': 'a', 'source': 'w', 'total': 100.0, 'project_id': 1},
+        {'name': 'b', 'source': 'w', 'total': 70.0, 'project_id': 2},
+      ],
+      payments: [
+        {'name': 'a', 'source': 'w', 'amount': 40.0, 'project_id': 1},
+      ],
+      sources: ['w'],
+    );
+
+    expect(lines.single.name, 'a');
+    expect(lines.single.work, 100);
+    expect(lines.single.paid, 40);
   });
 
   test('only arrived due dates are listed, oldest first', () {

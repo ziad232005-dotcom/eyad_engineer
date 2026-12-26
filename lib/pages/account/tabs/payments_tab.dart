@@ -38,7 +38,7 @@ class PaymentsTab extends StatelessWidget {
           child: RecordsTable(
             columns: const {
               'date': 'التاريخ',
-              'project': 'المشروع',
+              'project': 'الموقع',
               'amount': 'المبلغ',
               'note': 'ملاحظات',
               'proof': 'صورة التحويل',

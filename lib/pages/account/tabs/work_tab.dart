@@ -97,7 +97,7 @@ class _WorkTabState extends State<WorkTab> {
                 ? crewColumns
                 : {
                     'date': 'التاريخ',
-                    'project': 'المشروع',
+                    'project': 'الموقع',
                     'description': 'البيان',
                     'qty': 'الكمية',
                     'price': 'السعر',

@@ -71,7 +71,7 @@ final sectionGroups = <SectionGroup>[
   SectionGroup('الشغل', [
     attendanceSection,
     AppSection(
-      'المشاريع',
+      'المواقع',
       Icons.apartment,
       (_) => const ProjectsPage(),
       permission: Permission.viewFinance,

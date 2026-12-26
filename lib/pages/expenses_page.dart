@@ -47,9 +47,9 @@ class _ExpensesPageState extends State<ExpensesPage> {
           initial: '${existing?['date'] ?? today()}',
         ),
         FormFieldSpec.choice(
-          'المشروع',
+          'الموقع',
           choices: projectChoices(_projects),
-          initial: '${existing?['project_id'] ?? ''}',
+          initial: initialProject(_projects, existing),
         ),
         FormFieldSpec('المبلغ', initial: '${existing?['amount'] ?? ''}'),
         FormFieldSpec('البيان', initial: '${existing?['note'] ?? ''}'),
@@ -106,7 +106,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
             child: RecordsTable(
               columns: const {
                 'date': 'التاريخ',
-                'project': 'المشروع',
+                'project': 'الموقع',
                 'note': 'البيان',
                 'amount': 'المبلغ',
               },

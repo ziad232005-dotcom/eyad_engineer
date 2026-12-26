@@ -9,12 +9,16 @@ class ImportedPerson {
     required this.openingBalance,
     required this.works,
     required this.payments,
+    this.site,
   });
 
   final String name;
   final String source;
   final String category;
   final double openingBalance;
+
+  /// The site all of this person's records belong to, if the file says.
+  final String? site;
 
   /// Rows ready to be stored, without the name and source.
   final List<Map<String, Object?>> works;
@@ -84,6 +88,7 @@ List<ImportedPerson> parseImportFile(
             : throw const FormatException('Unknown type'),
         category: text(person['category']),
         openingBalance: number(person['opening_balance']),
+        site: person['site'] == null ? null : text(person['site']),
         works: rows(
           person['works'],
           (row) => {

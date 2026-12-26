@@ -119,7 +119,7 @@ class _AttendancePageState extends State<AttendancePage> {
                   child: DropdownButtonFormField<String>(
                     initialValue: _project,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'المشروع'),
+                    decoration: const InputDecoration(labelText: 'الموقع'),
                     items: [
                       for (final choice in projectChoices(_projects).entries)
                         DropdownMenuItem(
