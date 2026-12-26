@@ -239,7 +239,7 @@ void main() {
   });
 
   test('a supplier delivery of a material goes into the store', () {
-    final work = {'name': 'حسين سن', 'qty': 65.0};
+    final work = {'name': 'مورد', 'qty': 65.0};
     final entry = stockEntry(
       category: 'السن',
       work: work,
