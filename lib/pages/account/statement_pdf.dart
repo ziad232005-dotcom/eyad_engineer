@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../../utils/crew.dart';
 import '../../utils/format.dart';
+import '../../utils/retention.dart';
 import 'pdf_common.dart';
 
 /// The account statement of one worker, supplier or company as a PDF.
@@ -19,6 +20,7 @@ Future<Uint8List> buildStatement({
 }) async {
   final total = sumOf(works, 'total');
   final paid = sumOf(payments, 'amount');
+  final held = heldRetention(works);
 
   final header = await documentHeader('كشف حساب');
   final document = await newDocument();
@@ -43,7 +45,14 @@ Future<Uint8List> buildStatement({
           pw.Text('إجمالي الدقات بالألف : ${formatQuantity(crewShots(works))}'),
         ] else
           rtlTable(
-            ['التاريخ', 'البيان', 'الكمية', 'السعر', 'الإجمالي'],
+            [
+              'التاريخ',
+              'البيان',
+              'الكمية',
+              'السعر',
+              'الإجمالي',
+              if (held != 0) 'ضمان أعمال',
+            ],
             [
               for (final work in works)
                 [
@@ -52,6 +61,7 @@ Future<Uint8List> buildStatement({
                   formatQuantity(work['qty'] as num),
                   formatNumber(work['price'] as num),
                   formatNumber(work['total'] as num),
+                  if (held != 0) formatNumber(work['retention'] as num),
                 ],
             ],
           ),
@@ -74,7 +84,10 @@ Future<Uint8List> buildStatement({
         pw.Text('إجمالي المدفوع : ${formatNumber(paid)}'),
         if (openingBalance != 0)
           pw.Text('رصيد افتتاحي : ${formatNumber(openingBalance)}'),
-        pw.Text('المتبقي : ${formatNumber(openingBalance + total - paid)}'),
+        if (held != 0) pw.Text('ضمان أعمال محجوز : ${formatNumber(held)}'),
+        pw.Text(
+          'المتبقي : ${formatNumber(openingBalance + total - paid - held)}',
+        ),
         pw.SizedBox(height: 50),
         pw.Row(
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,

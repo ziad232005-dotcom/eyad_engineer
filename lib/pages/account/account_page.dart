@@ -9,6 +9,7 @@ import '../../utils/crew.dart';
 import '../../utils/format.dart';
 import '../../utils/parse_number.dart';
 import '../../utils/projects.dart';
+import '../../utils/retention.dart';
 import '../../utils/whatsapp_number.dart';
 import '../../widgets/dialogs.dart';
 import '../people/source.dart';
@@ -103,6 +104,7 @@ class _AccountPageState extends State<AccountPage> {
         FormFieldSpec('الكمية', initial: '${existing?['qty'] ?? ''}'),
         FormFieldSpec('السعر', initial: '${existing?['price'] ?? ''}'),
         FormFieldSpec('ملاحظات', initial: '${existing?['note'] ?? ''}'),
+        FormFieldSpec('ضمان أعمال %', initial: retentionPercent(existing)),
       ],
     );
     if (values == null || !mounted) return;
@@ -111,6 +113,11 @@ class _AccountPageState extends State<AccountPage> {
       final qty = parsePositiveNumber(values[3]);
       final price = parsePositiveNumber(values[4]);
       if (qty == null || price == null) throw _invalidNumber;
+      final noRetention = ['', '0'].contains(values[6].trim());
+      final percent = noRetention ? 0.0 : parsePositiveNumber(values[6]);
+      if (percent == null || percent > 100) {
+        throw const DataError('نسبة الضمان من 0 لحد 100');
+      }
 
       final data = {
         'date': values[0],
@@ -119,6 +126,7 @@ class _AccountPageState extends State<AccountPage> {
         'qty': qty,
         'price': price,
         'note': values[5],
+        'retention': retentionAmount(qty * price, percent),
         'name': widget.name,
         'source': widget.source.label,
       };
@@ -201,6 +209,32 @@ class _AccountPageState extends State<AccountPage> {
     });
   }
 
+  Future<void> _releaseRetention() => guard(context, () async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('فك ضمان الأعمال'),
+        content: Text(
+          'مبلغ ${formatNumber(heldRetention(_works))} ج.م هيبقى مستحق دلوقتي',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('فك الضمان'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    await DataService.releaseRetention(widget.source.label, widget.name);
+    await _load();
+  });
+
   double get _openingBalance =>
       (_person?['opening_balance'] as num?)?.toDouble() ?? 0;
 
@@ -223,13 +257,18 @@ class _AccountPageState extends State<AccountPage> {
       throw const DataError('سجل رقم موبايل صحيح الأول');
     }
 
+    final held = heldRetention(_works);
     final remaining =
-        _openingBalance + sumOf(_works, 'total') - sumOf(_payments, 'amount');
+        _openingBalance +
+        sumOf(_works, 'total') -
+        sumOf(_payments, 'amount') -
+        held;
     await WhatsAppService.send(
       number: number,
       message:
           'كشف حساب ${widget.name} بتاريخ ${today()}\n'
-          'المتبقي: ${formatNumber(remaining)}',
+          'المتبقي: ${formatNumber(remaining)}'
+          '${held == 0 ? '' : '\nضمان أعمال محجوز: ${formatNumber(held)}'}',
       fileName: '${widget.name} ${today()}',
       pdf: await _statement(),
     );
@@ -256,6 +295,9 @@ class _AccountPageState extends State<AccountPage> {
           crew: _isCrew,
           onAdd: _isCrew ? _saveCrewWork : _saveWork,
           onAddItem: _isCrew ? _saveWork : null,
+          onRelease: _canEdit && heldRetention(_works) != 0
+              ? _releaseRetention
+              : null,
           onEdit: _canEdit ? _editWork : null,
           onDelete: _canDelete
               ? (row) => _delete(DataService.deleteWork, row['id'] as int)
@@ -315,6 +357,7 @@ class _AccountPageState extends State<AccountPage> {
                   work: sumOf(_works, 'total'),
                   paid: sumOf(_payments, 'amount'),
                   openingBalance: _openingBalance,
+                  held: heldRetention(_works),
                 ),
               TabBar(
                 isScrollable: true,

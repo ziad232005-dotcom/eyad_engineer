@@ -96,6 +96,22 @@ class DataService {
 
   static Future<bool> deleteWork(int id) => _delete('works', id);
 
+  /// Makes everything held on this person due.
+  static Future<void> releaseRetention(String source, String name) async {
+    _requireSource(source, Permission.editRecords);
+
+    final db = await AppDatabase.instance;
+    await db.transaction((txn) async {
+      await txn.update(
+        'works',
+        {'retention': 0},
+        where: 'name = ? AND source = ?',
+        whereArgs: [name, source],
+      );
+      await AuditLog.write(txn, 'فك ضمان أعمال', '$source: $name');
+    });
+  }
+
   // Payments
 
   static Future<bool> addPayment(Map data) {

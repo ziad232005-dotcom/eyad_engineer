@@ -10,6 +10,7 @@ import 'package:eyad_engineer/utils/import_data.dart';
 import 'package:eyad_engineer/utils/monthly_totals.dart';
 import 'package:eyad_engineer/utils/parse_number.dart';
 import 'package:eyad_engineer/utils/payroll.dart';
+import 'package:eyad_engineer/utils/retention.dart';
 import 'package:eyad_engineer/utils/stock.dart';
 import 'package:eyad_engineer/utils/whatsapp_number.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -148,6 +149,25 @@ void main() {
     expect(lines.first.name, 'b');
     expect(lines.first.remaining, 70);
     expect(payrollRows(lines).last[2], '90');
+  });
+
+  test('retention is owed but not due yet', () {
+    final lines = buildPayroll(
+      works: [
+        {'name': 'a', 'source': 'w', 'total': 1000.0, 'retention': 100.0},
+      ],
+      openings: [],
+      payments: [
+        {'name': 'a', 'source': 'w', 'amount': 500.0},
+      ],
+      sources: ['w'],
+    );
+
+    expect(lines.single.remaining, 400);
+    expect(retentionAmount(41000, 30), 12300);
+    expect(retentionPercent({'retention': 12300.0, 'total': 41000.0}), '30');
+    expect(retentionFromNote('الاخضر - ضمان أعمال 3800')!['note'], 'الاخضر');
+    expect(retentionFromNote('سلفه'), null);
   });
 
   test('only arrived due dates are listed, oldest first', () {

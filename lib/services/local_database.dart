@@ -1,10 +1,11 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../utils/crew.dart';
+import '../utils/retention.dart';
 
 /// Opens the encrypted local database and creates its tables on first run.
 class LocalDatabase {
-  static const _version = 5;
+  static const _version = 6;
 
   static const _now = "TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))";
   static const _today = "TEXT NOT NULL DEFAULT (date('now', 'localtime'))";
@@ -155,6 +156,10 @@ class LocalDatabase {
     'ALTER TABLE works ADD COLUMN admin_fee REAL NOT NULL DEFAULT 0',
   ];
 
+  // Added in version 6.
+  static const _version6Schema =
+      'ALTER TABLE works ADD COLUMN retention REAL NOT NULL DEFAULT 0';
+
   /// [hexKey] is the 256-bit encryption key as 64 hex characters.
   static Future<Database> open(String path, {required String hexKey}) {
     sqfliteFfiInit();
@@ -172,6 +177,7 @@ class LocalDatabase {
           await _addContacts(db);
           await _upgradeToVersion4(db);
           await _upgradeToVersion5(db);
+          await _upgradeToVersion6(db);
           await _insertDefaultCategories(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
@@ -179,6 +185,7 @@ class LocalDatabase {
           if (oldVersion < 3) await _addContacts(db);
           if (oldVersion < 4) await _upgradeToVersion4(db);
           if (oldVersion < 5) await _upgradeToVersion5(db);
+          if (oldVersion < 6) await _upgradeToVersion6(db);
         },
       ),
     );
@@ -226,6 +233,23 @@ class LocalDatabase {
     final works = await db.query('works', where: "source = 'عمال'");
     for (final work in works) {
       final columns = crewColumnsFromNote(work['note'] as String);
+      if (columns == null) continue;
+      await db.update(
+        'works',
+        columns,
+        where: 'id = ?',
+        whereArgs: [work['id']],
+      );
+    }
+  }
+
+  static Future<void> _upgradeToVersion6(Database db) async {
+    await db.execute(_version6Schema);
+
+    // Lines imported before kept the retention as text in the note.
+    final works = await db.query('works', where: "source = 'عمال'");
+    for (final work in works) {
+      final columns = retentionFromNote(work['note'] as String);
       if (columns == null) continue;
       await db.update(
         'works',

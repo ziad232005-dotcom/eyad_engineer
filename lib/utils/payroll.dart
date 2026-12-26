@@ -1,15 +1,26 @@
 import 'format.dart';
+import 'retention.dart';
 
 /// What one worker or supplier is still owed.
 class PayrollLine {
-  const PayrollLine(this.name, this.source, this.total, this.paid);
+  const PayrollLine(
+    this.name,
+    this.source,
+    this.total,
+    this.paid, [
+    this.held = 0,
+  ]);
 
   final String name;
   final String source;
   final double total;
   final double paid;
 
-  double get remaining => total - paid;
+  /// Retention, owed later.
+  final double held;
+
+  /// What is due now.
+  double get remaining => total - paid - held;
 }
 
 /// Everyone of [sources] with money still owed to them, ordered by section and
@@ -33,10 +44,13 @@ List<PayrollLine> buildPayroll({
     paid[keyOf(row)] = (paid[keyOf(row)] ?? 0) + (row['amount'] as num);
   }
 
+  double heldFor((String, String) key) =>
+      heldRetention(works.where((work) => keyOf(work) == key));
+
   final lines = [
     for (final MapEntry(key: key, value: total) in totals.entries)
       if (sources.contains(key.$1))
-        PayrollLine(key.$2, key.$1, total, paid[key] ?? 0),
+        PayrollLine(key.$2, key.$1, total, paid[key] ?? 0, heldFor(key)),
   ];
   // Ignores rounding leftovers smaller than a piastre.
   lines.removeWhere((line) => line.remaining < 0.005);
